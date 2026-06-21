@@ -1,0 +1,28 @@
+{
+  "name": "亲子两日游(家庭套餐)",
+  "description": "一家三口(2大1小)周末亲子游，注重儿童体验和家庭互动，住一晚含早",
+  "visitor": {
+    "profile": "family",
+    "adults": 2,
+    "children": 1,
+    "seniors": 0,
+    "total_people": 3
+  },
+  "stay_days": 2,
+  "budget_min": 1800,
+  "budget_max": 3500,
+  "season": "peak",
+  "date": "2026-07-18",
+  "preferred_tags": [
+    "亲子",
+    "儿童",
+    "家庭",
+    "含早",
+    "体验",
+    "children"
+  ],
+  "excluded_tags": [
+    "高端",
+    "温泉"
+  ]
+}

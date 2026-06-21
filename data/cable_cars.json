@@ -1,0 +1,161 @@
+{
+  "description": "索道数据",
+  "items": [
+    {
+      "id": "C001",
+      "name": "主峰索道上行",
+      "price": 80,
+      "cost": 25,
+      "tags": [
+        "交通",
+        "省时",
+        "登顶"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "route": "山门-主峰",
+      "direction": "up",
+      "one_way": true,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "07:45",
+          "end": "08:15"
+        },
+        {
+          "day": 1,
+          "start": "09:30",
+          "end": "10:00"
+        },
+        {
+          "day": 1,
+          "start": "14:00",
+          "end": "14:30"
+        },
+        {
+          "day": 2,
+          "start": "08:30",
+          "end": "09:00"
+        }
+      ]
+    },
+    {
+      "id": "C002",
+      "name": "主峰索道下行",
+      "price": 60,
+      "cost": 20,
+      "tags": [
+        "交通",
+        "省时"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "route": "主峰-山门",
+      "direction": "down",
+      "one_way": true,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "15:00",
+          "end": "15:30"
+        },
+        {
+          "day": 1,
+          "start": "17:00",
+          "end": "17:30"
+        },
+        {
+          "day": 2,
+          "start": "15:30",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "id": "C003",
+      "name": "主峰索道往返票",
+      "price": 120,
+      "cost": 40,
+      "tags": [
+        "交通",
+        "优惠",
+        "省时"
+      ],
+      "suitable_profiles": [
+        "family",
+        "elderly",
+        "photography",
+        "culture"
+      ],
+      "route": "山门-主峰往返",
+      "direction": "roundtrip",
+      "one_way": false,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "08:00",
+          "end": "08:30"
+        },
+        {
+          "day": 1,
+          "start": "17:00",
+          "end": "17:30"
+        }
+      ]
+    },
+    {
+      "id": "C004",
+      "name": "玻璃观景索道",
+      "price": 150,
+      "cost": 55,
+      "tags": [
+        "体验",
+        "摄影",
+        "网红"
+      ],
+      "suitable_profiles": [
+        "couple",
+        "solo",
+        "student",
+        "photography",
+        "adventure"
+      ],
+      "route": "观景台专线",
+      "direction": "up",
+      "one_way": true,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "09:00",
+          "end": "09:30"
+        },
+        {
+          "day": 1,
+          "start": "13:00",
+          "end": "13:30"
+        },
+        {
+          "day": 2,
+          "start": "09:00",
+          "end": "09:30"
+        }
+      ]
+    }
+  ]
+}

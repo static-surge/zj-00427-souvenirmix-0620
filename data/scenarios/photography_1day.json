@@ -1,0 +1,29 @@
+{
+  "name": "摄影一日游(采风套餐)",
+  "description": "单个摄影爱好者日出日落采风一日游，偏好索道登顶和夜景光影秀",
+  "visitor": {
+    "profile": "photography",
+    "adults": 1,
+    "children": 0,
+    "seniors": 0,
+    "total_people": 1
+  },
+  "stay_days": 1,
+  "budget_min": 500,
+  "budget_max": 1200,
+  "season": "flat",
+  "date": "2026-06-21",
+  "preferred_tags": [
+    "摄影",
+    "观景",
+    "登顶",
+    "夜景",
+    "网红",
+    "光影"
+  ],
+  "excluded_tags": [
+    "温泉",
+    "养生",
+    "老年友好"
+  ]
+}

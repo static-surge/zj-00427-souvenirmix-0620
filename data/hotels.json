@@ -1,0 +1,70 @@
+{
+  "description": "酒店数据",
+  "items": [
+    {
+      "id": "H001",
+      "name": "景区山景民宿(标间)",
+      "price": 480,
+      "cost": 180,
+      "tags": ["民宿", "山景", "亲子友好"],
+      "suitable_profiles": ["family", "couple", "photography", "culture"],
+      "check_in_time": "14:00",
+      "check_out_time": "12:00",
+      "capacity": 2,
+      "star_rating": 3,
+      "meal_included": false
+    },
+    {
+      "id": "H002",
+      "name": "景区度假酒店(豪华双床)",
+      "price": 880,
+      "cost": 350,
+      "tags": ["酒店", "豪华", "含早", "亲子友好"],
+      "suitable_profiles": ["family", "couple", "culture"],
+      "check_in_time": "14:00",
+      "check_out_time": "12:00",
+      "capacity": 3,
+      "star_rating": 4,
+      "meal_included": true
+    },
+    {
+      "id": "H003",
+      "name": "景区青年旅社(多人间床位)",
+      "price": 120,
+      "cost": 40,
+      "tags": ["青旅", "经济", "学生"],
+      "suitable_profiles": ["solo", "student", "adventure"],
+      "check_in_time": "15:00",
+      "check_out_time": "11:00",
+      "capacity": 1,
+      "star_rating": 2,
+      "meal_included": false
+    },
+    {
+      "id": "H004",
+      "name": "温泉养生酒店(大床)",
+      "price": 1280,
+      "cost": 520,
+      "tags": ["温泉", "养生", "高端", "老年友好"],
+      "suitable_profiles": ["elderly", "couple", "culture"],
+      "check_in_time": "14:00",
+      "check_out_time": "12:00",
+      "capacity": 2,
+      "star_rating": 5,
+      "meal_included": true
+    },
+    {
+      "id": "H005",
+      "name": "亲子主题客栈(家庭房)",
+      "price": 680,
+      "cost": 260,
+      "tags": ["主题", "亲子", "儿童乐园", "含早"],
+      "suitable_profiles": ["family"],
+      "check_in_time": "14:00",
+      "check_out_time": "12:00",
+      "capacity": 4,
+      "star_rating": 4,
+      "meal_included": true
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "description": "餐饮数据",
+  "items": [
+    {
+      "id": "R001",
+      "name": "景区风味午餐",
+      "price": 68,
+      "cost": 22,
+      "tags": [
+        "午餐",
+        "地方菜",
+        "套餐"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "cuisine_type": "地方特色",
+      "meal_period": "lunch",
+      "is_buffet": false,
+      "seating_time_slots": [
+        {
+          "day": 1,
+          "start": "11:30",
+          "end": "12:30"
+        },
+        {
+          "day": 1,
+          "start": "12:30",
+          "end": "13:30"
+        },
+        {
+          "day": 2,
+          "start": "11:30",
+          "end": "12:30"
+        },
+        {
+          "day": 2,
+          "start": "12:30",
+          "end": "13:30"
+        }
+      ]
+    },
+    {
+      "id": "R002",
+      "name": "山间养生自助餐",
+      "price": 128,
+      "cost": 45,
+      "tags": [
+        "午餐",
+        "自助",
+        "养生",
+        "老年友好"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "elderly",
+        "culture"
+      ],
+      "cuisine_type": "养生自助",
+      "meal_period": "lunch",
+      "is_buffet": true,
+      "seating_time_slots": [
+        {
+          "day": 1,
+          "start": "11:00",
+          "end": "14:00"
+        },
+        {
+          "day": 2,
+          "start": "11:00",
+          "end": "14:00"
+        }
+      ]
+    },
+    {
+      "id": "R003",
+      "name": "亲子儿童套餐",
+      "price": 48,
+      "cost": 15,
+      "tags": [
+        "午餐",
+        "儿童",
+        "亲子"
+      ],
+      "suitable_profiles": [
+        "family"
+      ],
+      "cuisine_type": "儿童餐",
+      "meal_period": "lunch",
+      "is_buffet": false,
+      "seating_time_slots": [
+        {
+          "day": 1,
+          "start": "11:30",
+          "end": "13:00"
+        },
+        {
+          "day": 2,
+          "start": "11:30",
+          "end": "13:00"
+        }
+      ]
+    },
+    {
+      "id": "R004",
+      "name": "山顶特色晚餐",
+      "price": 168,
+      "cost": 58,
+      "tags": [
+        "晚餐",
+        "特色",
+        "观景",
+        "摄影"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "photography",
+        "culture"
+      ],
+      "cuisine_type": "观景餐厅",
+      "meal_period": "dinner",
+      "is_buffet": false,
+      "seating_time_slots": [
+        {
+          "day": 1,
+          "start": "17:30",
+          "end": "18:30"
+        },
+        {
+          "day": 1,
+          "start": "18:30",
+          "end": "19:30"
+        },
+        {
+          "day": 2,
+          "start": "17:30",
+          "end": "18:30"
+        }
+      ]
+    },
+    {
+      "id": "R005",
+      "name": "农家早餐套餐",
+      "price": 38,
+      "cost": 12,
+      "tags": [
+        "早餐",
+        "农家",
+        "经济"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "cuisine_type": "农家早餐",
+      "meal_period": "breakfast",
+      "is_buffet": false,
+      "seating_time_slots": [
+        {
+          "day": 1,
+          "start": "06:00",
+          "end": "07:00"
+        },
+        {
+          "day": 1,
+          "start": "07:00",
+          "end": "07:45"
+        },
+        {
+          "day": 2,
+          "start": "06:00",
+          "end": "07:00"
+        },
+        {
+          "day": 2,
+          "start": "07:00",
+          "end": "07:45"
+        }
+      ]
+    },
+    {
+      "id": "R006",
+      "name": "研学团队餐",
+      "price": 55,
+      "cost": 18,
+      "tags": [
+        "午餐",
+        "团队",
+        "学生",
+        "研学"
+      ],
+      "suitable_profiles": [
+        "student"
+      ],
+      "cuisine_type": "团队餐",
+      "meal_period": "lunch",
+      "is_buffet": false,
+      "seating_time_slots": [
+        {
+          "day": 1,
+          "start": "11:30",
+          "end": "12:15"
+        },
+        {
+          "day": 1,
+          "start": "12:15",
+          "end": "13:00"
+        },
+        {
+          "day": 2,
+          "start": "11:30",
+          "end": "12:15"
+        },
+        {
+          "day": 2,
+          "start": "12:15",
+          "end": "13:00"
+        }
+      ]
+    }
+  ]
+}

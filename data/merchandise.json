@@ -1,0 +1,104 @@
+{
+  "description": "文创商品数据",
+  "items": [
+    {
+      "id": "M001",
+      "name": "景区纪念徽章套装",
+      "price": 98,
+      "cost": 28,
+      "tags": ["纪念", "徽章", "收藏"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "type": "badge",
+      "weight_grams": 80,
+      "is_limited": false
+    },
+    {
+      "id": "M002",
+      "name": "亲子互动拼图礼盒",
+      "price": 158,
+      "cost": 50,
+      "tags": ["亲子", "拼图", "礼品", "children"],
+      "suitable_profiles": ["family"],
+      "type": "puzzle",
+      "weight_grams": 600,
+      "is_limited": false
+    },
+    {
+      "id": "M003",
+      "name": "非遗手工刺绣丝巾",
+      "price": 288,
+      "cost": 95,
+      "tags": ["非遗", "文化", "刺绣", "高端", "education"],
+      "suitable_profiles": ["couple", "elderly", "culture", "student"],
+      "type": "silk",
+      "weight_grams": 120,
+      "is_limited": true
+    },
+    {
+      "id": "M004",
+      "name": "摄影作品明信片(12张)",
+      "price": 48,
+      "cost": 12,
+      "tags": ["摄影", "明信片", "纪念"],
+      "suitable_profiles": [
+        "photography",
+        "solo",
+        "student",
+        "couple",
+        "culture"
+      ],
+      "type": "postcard",
+      "weight_grams": 150,
+      "is_limited": false
+    },
+    {
+      "id": "M005",
+      "name": "研学文化书籍套装",
+      "price": 128,
+      "cost": 42,
+      "tags": ["研学", "书籍", "文化", "education"],
+      "suitable_profiles": ["student", "culture", "elderly"],
+      "type": "book",
+      "weight_grams": 800,
+      "is_limited": false
+    },
+    {
+      "id": "M006",
+      "name": "景区特色文创雪糕",
+      "price": 28,
+      "cost": 8,
+      "tags": ["网红", "雪糕", "打卡"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "student",
+        "photography",
+        "adventure"
+      ],
+      "type": "snack",
+      "weight_grams": 100,
+      "is_limited": false
+    },
+    {
+      "id": "M007",
+      "name": "水晶玻璃纪念奖杯",
+      "price": 388,
+      "cost": 130,
+      "tags": ["高端", "纪念", "团队", "奖杯"],
+      "suitable_profiles": ["student", "family", "culture"],
+      "type": "trophy",
+      "weight_grams": 1500,
+      "is_limited": true
+    }
+  ]
+}

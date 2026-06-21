@@ -1,0 +1,150 @@
+{
+  "description": "优惠券数据",
+  "items": [
+    {
+      "id": "CO001",
+      "name": "餐饮满200减30券",
+      "price": 0,
+      "cost": 0,
+      "tags": ["餐饮", "满减"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "elderly",
+        "culture",
+        "photography"
+      ],
+      "discount_type": "amount",
+      "discount_value": 30,
+      "min_spend": 200,
+      "applicable_categories": ["restaurant"],
+      "max_usage_count": 1,
+      "stackable": false
+    },
+    {
+      "id": "CO002",
+      "name": "演艺9折券",
+      "price": 5,
+      "cost": 0,
+      "tags": ["演艺", "折扣"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "student",
+        "culture",
+        "photography"
+      ],
+      "discount_type": "percent",
+      "discount_value": 0.1,
+      "min_spend": 0,
+      "applicable_categories": ["performance"],
+      "max_usage_count": 1,
+      "stackable": false
+    },
+    {
+      "id": "CO003",
+      "name": "酒店立减100券",
+      "price": 0,
+      "cost": 0,
+      "tags": ["酒店", "住宿", "满减"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "photography",
+        "culture",
+        "elderly"
+      ],
+      "discount_type": "amount",
+      "discount_value": 100,
+      "min_spend": 400,
+      "applicable_categories": ["hotel"],
+      "max_usage_count": 1,
+      "stackable": false
+    },
+    {
+      "id": "CO004",
+      "name": "索道摆渡车组合8折券",
+      "price": 3,
+      "cost": 0,
+      "tags": ["交通", "组合", "折扣"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "discount_type": "percent",
+      "discount_value": 0.2,
+      "min_spend": 100,
+      "applicable_categories": ["cable_car", "shuttle_bus"],
+      "max_usage_count": 1,
+      "stackable": false
+    },
+    {
+      "id": "CO005",
+      "name": "文创满150减20券",
+      "price": 0,
+      "cost": 0,
+      "tags": ["文创", "满减"],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "student",
+        "photography",
+        "culture"
+      ],
+      "discount_type": "amount",
+      "discount_value": 20,
+      "min_spend": 150,
+      "applicable_categories": ["merchandise"],
+      "max_usage_count": 1,
+      "stackable": true
+    },
+    {
+      "id": "CO006",
+      "name": "亲子套餐减50券",
+      "price": 0,
+      "cost": 0,
+      "tags": ["亲子", "通用"],
+      "suitable_profiles": ["family"],
+      "discount_type": "amount",
+      "discount_value": 50,
+      "min_spend": 500,
+      "applicable_categories": [
+        "ticket",
+        "hotel",
+        "restaurant",
+        "performance",
+        "merchandise"
+      ],
+      "max_usage_count": 1,
+      "stackable": false
+    },
+    {
+      "id": "CO007",
+      "name": "学生通享85折券",
+      "price": 0,
+      "cost": 0,
+      "tags": ["学生", "折扣", "通用"],
+      "suitable_profiles": ["student"],
+      "discount_type": "percent",
+      "discount_value": 0.15,
+      "min_spend": 100,
+      "applicable_categories": [
+        "ticket",
+        "cable_car",
+        "shuttle_bus",
+        "restaurant",
+        "performance",
+        "merchandise"
+      ],
+      "max_usage_count": 1,
+      "stackable": false
+    }
+  ]
+}

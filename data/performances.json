@@ -1,0 +1,177 @@
+{
+  "description": "演艺数据",
+  "items": [
+    {
+      "id": "P001",
+      "name": "山水实景演出《印象·山魂》",
+      "price": 268,
+      "cost": 95,
+      "tags": [
+        "演出",
+        "文化",
+        "必看",
+        "夜间"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture"
+      ],
+      "venue": "山水剧场",
+      "duration_minutes": 70,
+      "language": "zh",
+      "schedule": [
+        {
+          "day": 1,
+          "start": "19:30",
+          "end": "20:40"
+        },
+        {
+          "day": 2,
+          "start": "19:30",
+          "end": "20:40"
+        }
+      ]
+    },
+    {
+      "id": "P002",
+      "name": "非遗民俗互动体验",
+      "price": 128,
+      "cost": 40,
+      "tags": [
+        "体验",
+        "非遗",
+        "亲子",
+        "研学",
+        "文化"
+      ],
+      "suitable_profiles": [
+        "family",
+        "student",
+        "culture"
+      ],
+      "venue": "民俗文化村",
+      "duration_minutes": 90,
+      "language": "zh",
+      "schedule": [
+        {
+          "day": 1,
+          "start": "13:30",
+          "end": "15:00"
+        },
+        {
+          "day": 2,
+          "start": "10:00",
+          "end": "11:30"
+        },
+        {
+          "day": 2,
+          "start": "13:30",
+          "end": "15:00"
+        }
+      ]
+    },
+    {
+      "id": "P003",
+      "name": "3D灯光光影秀",
+      "price": 158,
+      "cost": 50,
+      "tags": [
+        "演出",
+        "科技",
+        "摄影",
+        "网红",
+        "夜景"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "student",
+        "photography"
+      ],
+      "venue": "主峰观景台",
+      "duration_minutes": 45,
+      "language": "zh",
+      "schedule": [
+        {
+          "day": 1,
+          "start": "20:00",
+          "end": "20:45"
+        },
+        {
+          "day": 2,
+          "start": "20:00",
+          "end": "20:45"
+        }
+      ]
+    },
+    {
+      "id": "P004",
+      "name": "传统戏曲表演",
+      "price": 88,
+      "cost": 30,
+      "tags": [
+        "演出",
+        "传统",
+        "文化",
+        "老年友好"
+      ],
+      "suitable_profiles": [
+        "elderly",
+        "culture",
+        "student"
+      ],
+      "venue": "古戏台",
+      "duration_minutes": 60,
+      "language": "zh",
+      "schedule": [
+        {
+          "day": 1,
+          "start": "16:00",
+          "end": "17:00"
+        },
+        {
+          "day": 2,
+          "start": "15:30",
+          "end": "16:30"
+        }
+      ]
+    },
+    {
+      "id": "P005",
+      "name": "研学传统文化讲堂",
+      "price": 68,
+      "cost": 20,
+      "tags": [
+        "教育",
+        "研学",
+        "文化",
+        "学生"
+      ],
+      "suitable_profiles": [
+        "student",
+        "culture"
+      ],
+      "venue": "文化交流中心",
+      "duration_minutes": 120,
+      "language": "zh",
+      "schedule": [
+        {
+          "day": 1,
+          "start": "08:30",
+          "end": "10:30"
+        },
+        {
+          "day": 2,
+          "start": "08:30",
+          "end": "10:30"
+        }
+      ]
+    }
+  ]
+}

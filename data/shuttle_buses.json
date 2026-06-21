@@ -1,0 +1,103 @@
+{
+  "description": "摆渡车数据",
+  "items": [
+    {
+      "id": "B001",
+      "name": "游客中心-山门摆渡车",
+      "price": 30,
+      "cost": 8,
+      "tags": [
+        "交通",
+        "必选"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "solo",
+        "elderly",
+        "student",
+        "photography",
+        "culture",
+        "adventure"
+      ],
+      "route": "游客中心-山门往返",
+      "stop_count": 3,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "06:30",
+          "end": "07:00"
+        },
+        {
+          "day": 1,
+          "start": "07:00",
+          "end": "07:30"
+        },
+        {
+          "day": 2,
+          "start": "07:00",
+          "end": "07:30"
+        }
+      ]
+    },
+    {
+      "id": "B002",
+      "name": "景区内观光车(全天)",
+      "price": 50,
+      "cost": 15,
+      "tags": [
+        "交通",
+        "观光"
+      ],
+      "suitable_profiles": [
+        "family",
+        "elderly",
+        "photography",
+        "culture"
+      ],
+      "route": "景区内环线",
+      "stop_count": 10,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "08:00",
+          "end": "18:00"
+        },
+        {
+          "day": 2,
+          "start": "08:00",
+          "end": "18:00"
+        }
+      ]
+    },
+    {
+      "id": "B003",
+      "name": "酒店专线接送",
+      "price": 40,
+      "cost": 12,
+      "tags": [
+        "交通",
+        "酒店配套"
+      ],
+      "suitable_profiles": [
+        "family",
+        "couple",
+        "culture"
+      ],
+      "route": "合作酒店-景区",
+      "stop_count": 5,
+      "time_slots": [
+        {
+          "day": 1,
+          "start": "07:30",
+          "end": "08:00"
+        },
+        {
+          "day": 2,
+          "start": "18:00",
+          "end": "18:30"
+        }
+      ]
+    }
+  ]
+}

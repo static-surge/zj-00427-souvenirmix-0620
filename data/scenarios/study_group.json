@@ -1,0 +1,31 @@
+{
+  "name": "研学团队游(文化套餐)",
+  "description": "中学生研学旅行团20人，含2位老师带队，注重文化教育和非遗体验",
+  "visitor": {
+    "profile": "student",
+    "adults": 2,
+    "children": 0,
+    "seniors": 0,
+    "total_people": 22
+  },
+  "stay_days": 2,
+  "budget_min": 15000,
+  "budget_max": 32000,
+  "season": "off_peak",
+  "date": "2026-03-15",
+  "preferred_tags": [
+    "研学",
+    "文化",
+    "非遗",
+    "教育",
+    "学生",
+    "团队",
+    "education"
+  ],
+  "excluded_tags": [
+    "温泉",
+    "养生",
+    "高端",
+    "网红"
+  ]
+}

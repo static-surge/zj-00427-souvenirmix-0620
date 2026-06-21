@@ -1,0 +1,83 @@
+{
+  "description": "景区门票数据",
+  "items": [
+    {
+      "id": "T001",
+      "name": "景区大门票(旺季)",
+      "price": 180,
+      "cost": 45,
+      "tags": ["核心", "必选"],
+      "suitable_profiles": ["family", "couple", "solo", "elderly", "student", "photography", "culture", "adventure"],
+      "valid_days": 2,
+      "entry_time_start": "07:30",
+      "entry_time_end": "16:00",
+      "is_peak_only": true,
+      "is_offpeak_only": false
+    },
+    {
+      "id": "T002",
+      "name": "景区大门票(淡季)",
+      "price": 120,
+      "cost": 35,
+      "tags": ["核心", "必选"],
+      "suitable_profiles": ["family", "couple", "solo", "elderly", "student", "photography", "culture", "adventure"],
+      "valid_days": 2,
+      "entry_time_start": "08:00",
+      "entry_time_end": "15:30",
+      "is_peak_only": false,
+      "is_offpeak_only": true
+    },
+    {
+      "id": "T003",
+      "name": "景区大门票(通票)",
+      "price": 150,
+      "cost": 40,
+      "tags": ["核心", "必选", "通用"],
+      "suitable_profiles": ["family", "couple", "solo", "elderly", "student", "photography", "culture", "adventure"],
+      "valid_days": 3,
+      "entry_time_start": "07:30",
+      "entry_time_end": "16:00",
+      "is_peak_only": false,
+      "is_offpeak_only": false
+    },
+    {
+      "id": "T004",
+      "name": "儿童优惠票",
+      "price": 80,
+      "cost": 20,
+      "tags": ["优惠", "儿童"],
+      "suitable_profiles": ["family"],
+      "valid_days": 1,
+      "entry_time_start": "08:00",
+      "entry_time_end": "15:30",
+      "is_peak_only": false,
+      "is_offpeak_only": false
+    },
+    {
+      "id": "T005",
+      "name": "学生优惠票",
+      "price": 75,
+      "cost": 20,
+      "tags": ["优惠", "学生"],
+      "suitable_profiles": ["student"],
+      "valid_days": 1,
+      "entry_time_start": "08:00",
+      "entry_time_end": "15:30",
+      "is_peak_only": false,
+      "is_offpeak_only": false
+    },
+    {
+      "id": "T006",
+      "name": "VIP通道票",
+      "price": 380,
+      "cost": 120,
+      "tags": ["高端", "VIP", "快速入园"],
+      "suitable_profiles": ["family", "couple", "photography", "culture"],
+      "valid_days": 2,
+      "entry_time_start": "07:00",
+      "entry_time_end": "17:00",
+      "is_peak_only": false,
+      "is_offpeak_only": false
+    }
+  ]
+}
