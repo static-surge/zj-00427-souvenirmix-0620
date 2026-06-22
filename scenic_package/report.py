@@ -6,6 +6,8 @@ import json
 from .models import (
     PackageReport, Package, PackageItem, ProductCategory,
     ValidationIssue, Scenario, Season, InventoryImpact,
+    PackageValidationBreakdown, DimensionCheckResult,
+    PackageProfitComparison,
 )
 
 
@@ -25,6 +27,16 @@ SEASON_CN = {
     Season.OFF_PEAK: "淡季",
     Season.FLAT: "平季",
 }
+
+DIMENSION_LABELS = {
+    "inventory": "📦 库存占用",
+    "time_slot": "⏰ 时段冲突",
+    "duplicate_rights": "🔁 同类权益重复",
+    "coupon_stacking": "🎟️ 优惠叠加",
+    "revenue": "💰 收益对比",
+}
+
+DIMENSION_ORDER = ["inventory", "time_slot", "duplicate_rights", "coupon_stacking", "revenue"]
 
 LEVEL_STYLES = {
     "error": "\033[91m",
@@ -118,6 +130,94 @@ class ReportGenerator:
             lines.append(self._render_single_package(pkg, idx))
         return "\n".join(lines)
 
+    def _render_validation_breakdown(self, pkg: Package) -> str:
+        """渲染单个方案的五维校验面板"""
+        lines = []
+        breakdown = pkg.validation_breakdown
+        if not breakdown:
+            return ""
+
+        lines.append(f"  {_c('🔍 五维约束核对:', BOLD)}")
+        lines.append(f"  {'─' * 60}")
+
+        dim_map = {
+            "inventory": breakdown.inventory,
+            "time_slot": breakdown.time_slot,
+            "duplicate_rights": breakdown.duplicate_rights,
+            "coupon_stacking": breakdown.coupon_stacking,
+            "revenue": breakdown.revenue,
+        }
+
+        for dim_key in DIMENSION_ORDER:
+            dim = dim_map[dim_key]
+            label = DIMENSION_LABELS.get(dim_key, dim_key)
+
+            if not dim.passed:
+                status_icon = _c("✗", LEVEL_STYLES["error"])
+                status_text = _c("未通过", LEVEL_STYLES["error"])
+                style = LEVEL_STYLES.get(dim.level, "")
+                lines.append(
+                    f"    {status_icon} {label:<16} {status_text}  "
+                    f"{_c(dim.message, style)}"
+                )
+                if dim.detail:
+                    lines.append(f"        ↳ {_c(dim.detail, style)}")
+                for issue in dim.issues:
+                    if issue.level == "error":
+                        issue_style = LEVEL_STYLES.get(issue.level, "")
+                        lines.append(
+                            f"        ↳ [{issue.code}] {_c(issue.message, issue_style)}"
+                        )
+                        if issue.detail:
+                            lines.append(f"            {issue.detail}")
+            elif dim.level == "warning":
+                status_icon = _c("△", YELLOW)
+                status_text = _c("有警告", YELLOW)
+                lines.append(
+                    f"    {status_icon} {label:<16} {status_text}  "
+                    f"{_c(dim.message, YELLOW)}"
+                )
+                if dim.detail:
+                    lines.append(f"        ↳ {_c(dim.detail, YELLOW)}")
+                for issue in dim.issues:
+                    if issue.level == "warning":
+                        lines.append(
+                            f"        ↳ [{issue.code}] {_c(issue.message, YELLOW)}"
+                        )
+                        if issue.detail:
+                            lines.append(f"            {issue.detail}")
+            else:
+                status_icon = _c("✓", GREEN)
+                status_text = _c("通过", GREEN)
+                detail_str = f" — {dim.message}" if dim.message else ""
+                lines.append(
+                    f"    {status_icon} {label:<16} {status_text}{detail_str}"
+                )
+
+        if pkg.profit_comparison:
+            pc = pkg.profit_comparison
+            lines.append(f"  {'─' * 60}")
+            lines.append(f"  {_c('📊 收益对比 (对比仅售门票):', BOLD)}")
+            lines.append(
+                f"    门票单卖: {_c(f'¥{pc.ticket_only_price:,.0f}', YELLOW)} "
+                f"(毛利 {_c(f'¥{pc.ticket_only_profit:,.0f}', YELLOW)})  →  "
+                f"套餐实付: {_c(f'¥{pc.package_price:,.0f}', GREEN)} "
+                f"(毛利 {_c(f'¥{pc.package_profit:,.0f}', GREEN)})"
+            )
+            delta_color = GREEN if pc.profit_delta >= 0 else LEVEL_STYLES.get("error", "")
+            lines.append(
+                f"    客单价增量: {_c(f'+¥{pc.price_delta:+,.0f}', GREEN)}   "
+                f"毛利增量: {_c(f'¥{pc.profit_delta:+,.0f}', delta_color)}   "
+                f"连带销售率: {_c(f'{pc.upsell_rate*100:+.1f}%', GREEN)}"
+            )
+            verdict_color = GREEN if pc.profit_delta > 0 else (
+                YELLOW if abs(pc.profit_delta) < 0.01 else LEVEL_STYLES.get("error", ""))
+            lines.append(f"    结论: {_c(pc.verdict, BOLD + verdict_color)}")
+            if pc.detail:
+                lines.append(f"    说明: {pc.detail}")
+
+        return "\n".join(lines)
+
     def _render_single_package(self, pkg: Package, idx: int) -> str:
         lines = []
         star = "⭐" * min(5, max(1, int(pkg.score / 50)))
@@ -154,12 +254,17 @@ class ReportGenerator:
         lines.append(f"    {_c('毛利金额:  ¥{:>10,.0f}'.format(pkg.gross_profit), BOLD)} "
                      f"({_c(f'毛利率 {pkg.gross_margin*100:.1f}%', CYAN)})")
 
-        warnings = [i for i in pkg.issues if i.level == "warning"]
-        if warnings:
-            lines.append(f"\n  {_c('⚠️  注意事项:', BOLD + YELLOW)}")
-            for w in warnings:
-                lines.append(f"    - {_c(w.message, YELLOW)}")
+        breakdown_section = self._render_validation_breakdown(pkg)
+        if breakdown_section:
+            lines.append("")
+            lines.append(breakdown_section)
 
+        warnings = [i for i in pkg.issues if i.level == "warning"
+                    and not pkg.validation_breakdown
+                    or (pkg.validation_breakdown and not any(
+                        i in dim.issues
+                        for dim in pkg.validation_breakdown.get_all_dimensions()
+                    ))]
         return "\n".join(lines)
 
     def _render_invalid_packages(self, pkgs: List[Package]) -> str:
@@ -170,20 +275,26 @@ class ReportGenerator:
             return "\n".join(lines)
 
         for idx, pkg in enumerate(pkgs, 1):
-            lines.append(f"\n  {_c(f'【失败方案 {idx}】', BOLD)}")
+            lines.append(f"\n  {_c(f'【失败方案 {idx}】  评分: {pkg.score:.1f}', BOLD)}")
             if pkg.items:
                 items_str = ", ".join(
                     f"{CATEGORY_ICONS.get(it.product.category, '')}{it.product.name}"
                     for it in pkg.items[:8]
                 )
                 lines.append(f"  包含: {items_str}")
+                lines.append(f"  总价: ¥{pkg.total_price:,.0f}  实付: ¥{pkg.total_discounted:,.0f}")
 
-            errors = [i for i in pkg.issues if i.level == "error"]
-            if errors:
-                lines.append(f"  {_c('不可组合原因:', BOLD + LEVEL_STYLES.get('error', ''))}")
-                for err in errors:
-                    detail = f" ({err.detail})" if err.detail else ""
-                    lines.append(f"    {_c(f'✗ [{err.code}] {err.message}', LEVEL_STYLES.get('error', ''))}{detail}")
+            breakdown_section = self._render_validation_breakdown(pkg)
+            if breakdown_section:
+                lines.append("")
+                lines.append(breakdown_section)
+            else:
+                errors = [i for i in pkg.issues if i.level == "error"]
+                if errors:
+                    lines.append(f"  {_c('不可组合原因:', BOLD + LEVEL_STYLES.get('error', ''))}")
+                    for err in errors:
+                        detail = f" ({err.detail})" if err.detail else ""
+                        lines.append(f"    {_c(f'✗ [{err.code}] {err.message}', LEVEL_STYLES.get('error', ''))}{detail}")
         return "\n".join(lines)
 
     def _render_inventory(self, impacts: List[InventoryImpact]) -> str:
@@ -310,11 +421,59 @@ class ReportGenerator:
                 "visitor_savings_pct": report.benchmark.visitor_savings_pct,
                 "seasonality_impact": report.benchmark.seasonality_impact,
             },
+            "validation_breakdowns": {
+                pid: self._breakdown_to_dict(bd)
+                for pid, bd in report.validation_breakdowns.items()
+            },
+            "profit_comparisons": {
+                pid: {
+                    "package_price": pc.package_price,
+                    "package_profit": pc.package_profit,
+                    "ticket_only_price": pc.ticket_only_price,
+                    "ticket_only_profit": pc.ticket_only_profit,
+                    "price_delta": pc.price_delta,
+                    "profit_delta": pc.profit_delta,
+                    "upsell_rate_pct": round(pc.upsell_rate * 100, 2),
+                    "margin_pct": round(pc.margin * 100, 2),
+                    "verdict": pc.verdict,
+                    "detail": pc.detail,
+                }
+                for pid, pc in report.profit_comparisons.items()
+            },
         }
         return json.dumps(data, ensure_ascii=False, indent=2)
 
-    def _pkg_to_dict(self, pkg: Package) -> dict:
+    def _dim_to_dict(self, dim: DimensionCheckResult) -> dict:
         return {
+            "dimension": dim.dimension,
+            "passed": dim.passed,
+            "level": dim.level,
+            "message": dim.message,
+            "detail": dim.detail,
+            "issues": [
+                {
+                    "level": i.level,
+                    "code": i.code,
+                    "message": i.message,
+                    "products": i.products,
+                    "detail": i.detail,
+                }
+                for i in dim.issues
+            ],
+        }
+
+    def _breakdown_to_dict(self, bd: PackageValidationBreakdown) -> dict:
+        return {
+            "all_passed": bd.all_passed,
+            "inventory": self._dim_to_dict(bd.inventory),
+            "time_slot": self._dim_to_dict(bd.time_slot),
+            "duplicate_rights": self._dim_to_dict(bd.duplicate_rights),
+            "coupon_stacking": self._dim_to_dict(bd.coupon_stacking),
+            "revenue": self._dim_to_dict(bd.revenue),
+        }
+
+    def _pkg_to_dict(self, pkg: Package) -> dict:
+        result = {
             "id": pkg.id,
             "score": round(pkg.score, 2),
             "is_valid": pkg.is_valid,
@@ -347,3 +506,20 @@ class ReportGenerator:
                 for i in pkg.issues
             ],
         }
+        if pkg.validation_breakdown:
+            result["validation_breakdown"] = self._breakdown_to_dict(pkg.validation_breakdown)
+        if pkg.profit_comparison:
+            pc = pkg.profit_comparison
+            result["profit_comparison"] = {
+                "package_price": pc.package_price,
+                "package_profit": pc.package_profit,
+                "ticket_only_price": pc.ticket_only_price,
+                "ticket_only_profit": pc.ticket_only_profit,
+                "price_delta": pc.price_delta,
+                "profit_delta": pc.profit_delta,
+                "upsell_rate": round(pc.upsell_rate * 100, 2),
+                "margin": round(pc.margin * 100, 2),
+                "verdict": pc.verdict,
+                "detail": pc.detail,
+            }
+        return result

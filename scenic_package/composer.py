@@ -10,7 +10,7 @@ from .models import (
     Package, PackageItem, ValidationIssue,
     Ticket, CableCar, ShuttleBus, Hotel, Restaurant,
     Performance, Merchandise, Coupon, BaseProduct,
-    Scenario, Season
+    Scenario, Season, InventoryItem,
 )
 from .validator import ConstraintValidator
 from .data_loader import ScenicDataStore
@@ -261,6 +261,48 @@ class PackageComposer:
             return subtotal * coupon.discount_value
         return 0.0
 
+    def _snapshot_inventory(self, season: Season) -> Dict[str, int]:
+        """对当前库存做快照，用于逐套餐扣减"""
+        snap: Dict[str, int] = {}
+        for pid, inv in self.data_store.inventory.items():
+            if season == Season.PEAK:
+                snap[pid] = max(0, inv.peak_available)
+            elif season == Season.OFF_PEAK:
+                snap[pid] = max(0, inv.offpeak_available)
+            else:
+                snap[pid] = max(0, inv.available)
+        return snap
+
+    def _check_inventory_against_snapshot(
+            self, pkg: Package, snapshot: Dict[str, int]) -> List[ValidationIssue]:
+        """根据库存快照检查是否还有足够余量"""
+        issues: List[ValidationIssue] = []
+        for item in pkg.items:
+            pid = item.product.id
+            if pid not in snapshot:
+                continue
+            avail = snapshot[pid]
+            qty = item.quantity
+            if qty > avail:
+                shortage = qty - avail
+                issues.append(ValidationIssue(
+                    level="error",
+                    code="INVENTORY_EXHAUSTED_BY_OTHER_PLANS",
+                    message=(f"库存已被其他推荐方案占用: {item.product.name}"
+                             f"（缺 {shortage} 份）"),
+                    products=[pid],
+                    detail=(f"本方案需要 {qty} 份，但其余推荐方案已占用相关库存，"
+                            f"当前剩余 {avail} 份，缺口 {shortage} 份")
+                ))
+        return issues
+
+    def _deduct_inventory_snapshot(self, pkg: Package, snapshot: Dict[str, int]) -> None:
+        """在库存快照中扣减某套餐所需库存"""
+        for item in pkg.items:
+            pid = item.product.id
+            if pid in snapshot:
+                snapshot[pid] = max(0, snapshot[pid] - item.quantity)
+
     def compose(self, scenario: Scenario, max_candidates: int = 50) -> Tuple[List[Package], List[Package]]:
         """
         组合套餐
@@ -274,7 +316,7 @@ class PackageComposer:
             if not candidates.get(req):
                 raise ValueError(f"必需类别 {self.CATEGORY_CN[req]} 没有可用产品，无法组合套餐")
 
-        valid_packages: List[Package] = []
+        all_packages: List[Package] = []
         invalid_packages: List[Package] = []
         seen_signatures = set()
 
@@ -295,14 +337,20 @@ class PackageComposer:
                 return
             seen_signatures.add(sig)
 
-            issues = self.validator.validate(pkg, scenario.season, scenario.visitor.total_people)
+            breakdown = self.validator.validate_with_breakdown(
+                pkg, scenario.season, scenario.visitor.total_people)
+            pkg.validation_breakdown = breakdown
+
+            issues: List[ValidationIssue] = []
+            for dim in breakdown.get_all_dimensions():
+                issues.extend(dim.issues)
             pkg.issues = issues
             pkg.is_valid = not any(i.level == "error" for i in issues)
 
             self._score_package(pkg, scenario)
 
             if pkg.is_valid and scenario.budget_min <= pkg.total_discounted <= scenario.budget_max:
-                valid_packages.append(pkg)
+                all_packages.append(pkg)
             elif not pkg.is_valid:
                 invalid_packages.append(pkg)
 
@@ -358,7 +406,34 @@ class PackageComposer:
                         for coup_combo in coupons_subsets:
                             try_add_combo(products, coup_combo)
 
-        valid_packages.sort(key=lambda p: p.score, reverse=True)
+        all_packages.sort(key=lambda p: p.score, reverse=True)
+
+        inventory_snapshot = self._snapshot_inventory(scenario.season)
+        valid_packages: List[Package] = []
+        inventory_rejected: List[Package] = []
+
+        for pkg in all_packages:
+            extra_issues = self._check_inventory_against_snapshot(pkg, inventory_snapshot)
+            if extra_issues:
+                for issue in extra_issues:
+                    pkg.issues.append(issue)
+                if pkg.validation_breakdown:
+                    pkg.validation_breakdown.inventory.passed = False
+                    pkg.validation_breakdown.inventory.level = "error"
+                    pkg.validation_breakdown.inventory.message = (
+                        "库存已被其他推荐方案占用")
+                    pkg.validation_breakdown.inventory.detail = "; ".join(
+                        i.message for i in extra_issues)
+                    pkg.validation_breakdown.inventory.issues.extend(extra_issues)
+                pkg.is_valid = False
+                inventory_rejected.append(pkg)
+            else:
+                self._deduct_inventory_snapshot(pkg, inventory_snapshot)
+                valid_packages.append(pkg)
+                if len(valid_packages) >= 10:
+                    break
+
+        invalid_packages.extend(inventory_rejected)
         invalid_packages.sort(key=lambda p: len(p.issues))
 
         return valid_packages[:10], invalid_packages[:10]

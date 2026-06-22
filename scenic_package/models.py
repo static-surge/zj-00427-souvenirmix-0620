@@ -260,6 +260,8 @@ class Package:
     score: float = 0.0
     issues: List[ValidationIssue] = field(default_factory=list)
     is_valid: bool = True
+    validation_breakdown: Optional["PackageValidationBreakdown"] = None
+    profit_comparison: Optional["PackageProfitComparison"] = None
 
     @property
     def total_price(self) -> float:
@@ -332,6 +334,69 @@ class InventoryImpact:
 
 
 @dataclass
+class DimensionCheckResult:
+    """单个校验维度的结果"""
+    dimension: str
+    passed: bool
+    level: str = "info"
+    message: str = ""
+    detail: str = ""
+    issues: List[ValidationIssue] = field(default_factory=list)
+
+
+@dataclass
+class PackageValidationBreakdown:
+    """套餐分维度校验结果 - 库存/时段/同类权益/优惠叠加/收益 五项逐项核对"""
+    inventory: DimensionCheckResult = field(default_factory=lambda: DimensionCheckResult(
+        dimension="inventory", passed=True, message="库存占用正常"))
+    time_slot: DimensionCheckResult = field(default_factory=lambda: DimensionCheckResult(
+        dimension="time_slot", passed=True, message="时段无冲突"))
+    duplicate_rights: DimensionCheckResult = field(default_factory=lambda: DimensionCheckResult(
+        dimension="duplicate_rights", passed=True, message="同类权益无重复"))
+    coupon_stacking: DimensionCheckResult = field(default_factory=lambda: DimensionCheckResult(
+        dimension="coupon_stacking", passed=True, message="优惠叠加合规"))
+    revenue: DimensionCheckResult = field(default_factory=lambda: DimensionCheckResult(
+        dimension="revenue", passed=True, message="收益达标"))
+
+    @property
+    def all_passed(self) -> bool:
+        return all([
+            self.inventory.passed,
+            self.time_slot.passed,
+            self.duplicate_rights.passed,
+            self.coupon_stacking.passed,
+            self.revenue.passed,
+        ])
+
+    def get_failed_dimensions(self) -> List[DimensionCheckResult]:
+        return [d for d in [
+            self.inventory, self.time_slot, self.duplicate_rights,
+            self.coupon_stacking, self.revenue
+        ] if not d.passed]
+
+    def get_all_dimensions(self) -> List[DimensionCheckResult]:
+        return [
+            self.inventory, self.time_slot, self.duplicate_rights,
+            self.coupon_stacking, self.revenue
+        ]
+
+
+@dataclass
+class PackageProfitComparison:
+    """单方案收益对比 - 与基准门票单独销售对比"""
+    package_price: float = 0.0
+    package_profit: float = 0.0
+    ticket_only_price: float = 0.0
+    ticket_only_profit: float = 0.0
+    price_delta: float = 0.0
+    profit_delta: float = 0.0
+    upsell_rate: float = 0.0
+    margin: float = 0.0
+    verdict: str = ""
+    detail: str = ""
+
+
+@dataclass
 class PackageReport:
     """套餐推荐报告"""
     scenario: Scenario
@@ -339,4 +404,6 @@ class PackageReport:
     invalid_attempts: List[Package]
     inventory_impacts: List[InventoryImpact]
     benchmark: BenchmarkComparison
+    validation_breakdowns: Dict[str, PackageValidationBreakdown] = field(default_factory=dict)
+    profit_comparisons: Dict[str, PackageProfitComparison] = field(default_factory=dict)
     timestamp: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))

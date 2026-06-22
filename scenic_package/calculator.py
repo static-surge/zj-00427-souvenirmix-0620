@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from .models import (
     Package, PackageItem, Scenario, Season, BenchmarkComparison,
     InventoryImpact, ProductCategory, Ticket, Hotel,
+    PackageProfitComparison, PackageValidationBreakdown,
+    ValidationIssue, DimensionCheckResult,
 )
 from .data_loader import ScenicDataStore
 
@@ -162,6 +164,109 @@ class ProfitCalculator:
 
         result.sort(key=lambda x: (x.category.value, x.reserved), reverse=True)
         return result
+
+    def _get_ticket_only_baseline(self, scenario: Scenario) -> Tuple[float, float]:
+        """获取门票单独销售的基准(客单价, 毛利)"""
+        people = scenario.visitor.total_people
+        tickets = self.data_store.tickets
+        if not tickets:
+            return 0.0, 0.0
+        suitable = [t for t in tickets
+                    if not t.suitable_profiles or scenario.visitor.profile in t.suitable_profiles]
+        calc_tickets = suitable if suitable else tickets
+        avg_ticket_price = sum(t.price for t in calc_tickets) / len(calc_tickets)
+        avg_ticket_cost = sum(t.cost for t in calc_tickets) / len(calc_tickets)
+        return (avg_ticket_price * people,
+                (avg_ticket_price - avg_ticket_cost) * people)
+
+    def calculate_package_profit_comparison(
+            self, package: Package, scenario: Scenario) -> PackageProfitComparison:
+        """计算单套餐收益对比 - 与门票单独销售对比"""
+        ticket_price, ticket_profit = self._get_ticket_only_baseline(scenario)
+        pkg_price = package.total_discounted
+        pkg_profit = package.gross_profit
+
+        price_delta = pkg_price - ticket_price
+        profit_delta = pkg_profit - ticket_profit
+        upsell_rate = (price_delta / ticket_price) if ticket_price > 0 else 0.0
+        margin = package.gross_margin
+
+        if profit_delta > 0 and margin > 0.3:
+            verdict = "收益显著优于单卖门票"
+            detail = (f"毛利增加 ¥{profit_delta:+.0f}，毛利率 {margin*100:.1f}%，"
+                      f"适合作为主推套餐")
+        elif profit_delta > 0:
+            verdict = "收益优于单卖门票"
+            detail = (f"毛利增加 ¥{profit_delta:+.0f}，连带销售率 {upsell_rate*100:+.1f}%")
+        elif abs(profit_delta) < 0.01:
+            verdict = "收益与单卖门票持平"
+            detail = "建议优化品类组合以提升毛利"
+        else:
+            verdict = "收益低于单卖门票"
+            detail = (f"毛利减少 ¥{profit_delta:+.0f}，建议调整优惠策略或替换高毛利产品")
+
+        return PackageProfitComparison(
+            package_price=round(pkg_price, 2),
+            package_profit=round(pkg_profit, 2),
+            ticket_only_price=round(ticket_price, 2),
+            ticket_only_profit=round(ticket_profit, 2),
+            price_delta=round(price_delta, 2),
+            profit_delta=round(profit_delta, 2),
+            upsell_rate=round(upsell_rate, 4),
+            margin=round(margin, 4),
+            verdict=verdict,
+            detail=detail,
+        )
+
+    def populate_revenue_dimension(
+            self, package: Package, scenario: Scenario,
+            breakdown: PackageValidationBreakdown) -> None:
+        """根据单套餐收益对比结果填充 breakdown 的 revenue 维度"""
+        comp = self.calculate_package_profit_comparison(package, scenario)
+        package.profit_comparison = comp
+
+        issues: List[ValidationIssue] = []
+        if comp.profit_delta < 0:
+            issues.append(ValidationIssue(
+                level="warning",
+                code="REVENUE_BELOW_BASELINE",
+                message=f"收益低于单卖门票（少赚 ¥{abs(comp.profit_delta):.0f}）",
+                products=[],
+                detail=comp.detail,
+            ))
+            breakdown.revenue = DimensionCheckResult(
+                dimension="revenue",
+                passed=True,
+                level="warning",
+                message="收益低于单卖门票（有警告）",
+                detail=comp.detail,
+                issues=issues,
+            )
+        elif abs(comp.profit_delta) < 0.01:
+            issues.append(ValidationIssue(
+                level="warning",
+                code="REVENUE_EQUAL_BASELINE",
+                message="收益与单卖门票持平",
+                products=[],
+                detail=comp.detail,
+            ))
+            breakdown.revenue = DimensionCheckResult(
+                dimension="revenue",
+                passed=True,
+                level="warning",
+                message="收益与单卖门票持平（有警告）",
+                detail=comp.detail,
+                issues=issues,
+            )
+        else:
+            breakdown.revenue = DimensionCheckResult(
+                dimension="revenue",
+                passed=True,
+                level="info",
+                message=comp.verdict,
+                detail=comp.detail,
+                issues=issues,
+            )
 
     def calculate_detailed_metrics(self, package: Package,
                                    scenario: Scenario) -> Dict[str, float]:

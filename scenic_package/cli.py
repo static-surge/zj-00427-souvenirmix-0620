@@ -183,6 +183,18 @@ def _run_single_scenario(data_store: ScenicDataStore, scenario_path: str,
         return 2
 
     calculator = ProfitCalculator(data_store)
+    from .models import PackageValidationBreakdown
+
+    validation_breakdowns = {}
+    profit_comparisons = {}
+    for pkg in valid_packages + invalid_packages:
+        if not pkg.validation_breakdown:
+            pkg.validation_breakdown = PackageValidationBreakdown()
+        calculator.populate_revenue_dimension(pkg, scenario, pkg.validation_breakdown)
+        validation_breakdowns[pkg.id] = pkg.validation_breakdown
+        if pkg.profit_comparison:
+            profit_comparisons[pkg.id] = pkg.profit_comparison
+
     benchmark = calculator.calculate_benchmark(scenario, valid_packages)
     inventory_impacts = calculator.calculate_inventory_impact(valid_packages, scenario)
 
@@ -192,6 +204,8 @@ def _run_single_scenario(data_store: ScenicDataStore, scenario_path: str,
         invalid_attempts=invalid_packages,
         inventory_impacts=inventory_impacts,
         benchmark=benchmark,
+        validation_breakdowns=validation_breakdowns,
+        profit_comparisons=profit_comparisons,
     )
 
     reporter = ReportGenerator(use_color=not no_color)
