@@ -217,6 +217,23 @@ class PackageItem:
     quantity: int = 1
     day_assignment: Optional[int] = None
     applied_coupon: Optional[Coupon] = None
+    adult_qty: int = 0
+    child_qty: int = 0
+    senior_qty: int = 0
+
+    @property
+    def quantity_breakdown(self) -> str:
+        """数量拆分的可读文本，如 '成人x2+儿童x1'"""
+        parts = []
+        if self.adult_qty > 0:
+            parts.append(f"成人x{self.adult_qty}")
+        if self.child_qty > 0:
+            parts.append(f"儿童x{self.child_qty}")
+        if self.senior_qty > 0:
+            parts.append(f"老人x{self.senior_qty}")
+        if not parts:
+            parts.append(f"共x{self.quantity}")
+        return "+".join(parts)
 
     @property
     def subtotal(self) -> float:

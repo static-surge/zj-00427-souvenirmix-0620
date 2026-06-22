@@ -186,41 +186,111 @@ class PackageComposer:
         pkg.score = score
         return score
 
+    def _is_child_only(self, p: BaseProduct) -> bool:
+        """判断产品是否仅适用于儿童/学生"""
+        tags = set(p.tags)
+        if "儿童" in tags or "学生" in tags:
+            return True
+        profiles = set(p.suitable_profiles)
+        if profiles and profiles <= {VisitorProfile.FAMILY, VisitorProfile.STUDENT}:
+            if "儿童" in tags or "学生" in tags:
+                return True
+        return False
+
+    def _is_senior_only(self, p: BaseProduct) -> bool:
+        """判断产品是否仅适用于老人"""
+        tags = set(p.tags)
+        if "老人" in tags or "老年" in tags:
+            return True
+        profiles = set(p.suitable_profiles)
+        if profiles and profiles == {VisitorProfile.ELDERLY}:
+            return True
+        return False
+
+    def _is_adult_general(self, p: BaseProduct) -> bool:
+        """判断产品是否是通用/成人产品（不含儿童/老人专属标签）"""
+        return not self._is_child_only(p) and not self._is_senior_only(p)
+
+    def _calc_person_qty_breakdown(self, p: BaseProduct, scenario: Scenario) -> Tuple[int, int, int, int]:
+        """
+        计算产品在当前场景下的成人/儿童/老人数量拆分
+        返回: (total_qty, adult_qty, child_qty, senior_qty)
+        """
+        adults = scenario.visitor.adults
+        children = scenario.visitor.children
+        seniors = scenario.visitor.seniors
+        total = scenario.visitor.total_people
+
+        if isinstance(p, Hotel):
+            needed = max(1, scenario.stay_days - 1)
+            hqty = 1
+            if total > 1 and hasattr(p, 'capacity'):
+                hqty = max(1, (total + p.capacity - 1) // p.capacity)
+            return (hqty, 0, 0, 0)
+
+        if isinstance(p, Merchandise):
+            qty = max(1, total // 2)
+            return (qty, 0, 0, 0)
+
+        is_child = self._is_child_only(p)
+        is_senior = self._is_senior_only(p)
+
+        if isinstance(p, Ticket):
+            if is_child:
+                return (children, 0, children, 0)
+            if is_senior:
+                return (seniors, 0, 0, seniors)
+            adult_senior = adults + seniors
+            return (adult_senior, adults + seniors, 0, 0)
+
+        if isinstance(p, Restaurant):
+            if is_child:
+                return (children, 0, children, 0)
+            if is_senior:
+                return (seniors, 0, 0, seniors)
+            return (total, adults, children, seniors)
+
+        if isinstance(p, (CableCar, ShuttleBus, Performance)):
+            if is_child:
+                return (children, 0, children, 0)
+            if is_senior:
+                return (seniors, 0, 0, seniors)
+            return (total, adults, children, seniors)
+
+        return (1, 0, 0, 0)
+
     def _build_package(self, combo: List[BaseProduct], coupons: List[Coupon],
                        scenario: Scenario) -> Package:
         """根据产品组合构建套餐"""
         pkg = Package(id=f"pkg_{uuid.uuid4().hex[:8]}")
-        people = scenario.visitor.total_people
 
         for p in combo:
-            qty = 1
-            day = 1
-
-            if isinstance(p, Ticket):
-                qty = people
-            elif isinstance(p, Hotel):
+            if isinstance(p, Hotel):
                 needed = max(1, scenario.stay_days - 1)
                 hqty = 1
-                if people > 1 and hasattr(p, 'capacity'):
-                    hqty = max(1, (people + p.capacity - 1) // p.capacity)
-                pkg.items.append(PackageItem(product=p, quantity=hqty, day_assignment=1))
+                if scenario.visitor.total_people > 1 and hasattr(p, 'capacity'):
+                    hqty = max(1, (scenario.visitor.total_people + p.capacity - 1) // p.capacity)
+                pkg.items.append(PackageItem(
+                    product=p, quantity=hqty, day_assignment=1,
+                    adult_qty=0, child_qty=0, senior_qty=0,
+                ))
                 continue
-            elif isinstance(p, (CableCar, ShuttleBus)):
-                qty = people
-            elif isinstance(p, Restaurant):
-                qty = people
-            elif isinstance(p, Performance):
-                qty = people
-            elif isinstance(p, Merchandise):
-                qty = max(1, people // 2)
 
-            pkg.items.append(PackageItem(product=p, quantity=qty, day_assignment=day))
+            qty, adult_q, child_q, senior_q = self._calc_person_qty_breakdown(p, scenario)
+            if qty <= 0:
+                continue
+
+            day = 1
+            pkg.items.append(PackageItem(
+                product=p, quantity=qty, day_assignment=day,
+                adult_qty=adult_q, child_qty=child_q, senior_qty=senior_q,
+            ))
 
         self._apply_coupons(pkg, coupons, scenario)
         return pkg
 
     def _apply_coupons(self, pkg: Package, coupons: List[Coupon], scenario: Scenario) -> None:
-        """应用最佳优惠券组合"""
+        """应用最佳优惠券组合 - 按全套餐最大化节省，避免重复计算"""
         if not coupons:
             return
 
@@ -240,19 +310,46 @@ class PackageComposer:
                 applicable_map[item.product.id] = applicable
 
         used_coupons: Dict[str, int] = {}
-        for item in pkg.items:
-            if item.product.id not in applicable_map:
-                continue
+        non_stackable_used = False
+
+        items_sorted = sorted(
+            [it for it in pkg.items if it.product.id in applicable_map],
+            key=lambda it: it.subtotal, reverse=True,
+        )
+
+        for item in items_sorted:
+            applied_ok = False
             for c in applicable_map[item.product.id]:
                 used_count = used_coupons.get(c.id, 0)
                 if used_count >= c.max_usage_count:
                     continue
-                if not c.stackable and any(not x.stackable for x in coupons
-                                           if used_coupons.get(x.id, 0) > 0):
+
+                if not c.stackable:
+                    if non_stackable_used:
+                        continue
+                    item.applied_coupon = c
+                    used_coupons[c.id] = used_count + 1
+                    non_stackable_used = True
+                    applied_ok = True
                     break
-                item.applied_coupon = c
-                used_coupons[c.id] = used_count + 1
-                break
+                else:
+                    if non_stackable_used:
+                        continue
+                    item.applied_coupon = c
+                    used_coupons[c.id] = used_count + 1
+                    applied_ok = True
+                    break
+
+            if applied_ok:
+                continue
+
+            for c in applicable_map[item.product.id]:
+                if c.stackable and not non_stackable_used:
+                    used_count = used_coupons.get(c.id, 0)
+                    if used_count < c.max_usage_count:
+                        item.applied_coupon = c
+                        used_coupons[c.id] = used_count + 1
+                        break
 
     def _calc_coupon_saving(self, coupon: Coupon, subtotal: float) -> float:
         if coupon.discount_type == "amount":
@@ -338,7 +435,11 @@ class PackageComposer:
             seen_signatures.add(sig)
 
             breakdown = self.validator.validate_with_breakdown(
-                pkg, scenario.season, scenario.visitor.total_people)
+                pkg, scenario.season, scenario.visitor.total_people,
+                adults=scenario.visitor.adults,
+                children=scenario.visitor.children,
+                seniors=scenario.visitor.seniors,
+            )
             pkg.validation_breakdown = breakdown
 
             issues: List[ValidationIssue] = []
@@ -363,24 +464,72 @@ class PackageComposer:
         for cat in optional:
             optional_products.extend(candidates.get(cat, []))
 
-        tickets_sample = tickets_list[:min(3, len(tickets_list))]
-        if scenario.stay_days > 1:
-            hotels_sample = hotels_list[:min(3, len(hotels_list))] if hotels_list else [None]
-        else:
-            hotels_sample = [None]
+        profile = scenario.visitor.profile
+        children = scenario.visitor.children
+        adults = scenario.visitor.adults
+        seniors = scenario.visitor.seniors
 
+        adult_tickets = [t for t in tickets_list if self._is_adult_general(t)]
+        child_tickets = [t for t in tickets_list if self._is_child_only(t)]
+        senior_tickets = [t for t in tickets_list if self._is_senior_only(t)]
+
+        ticket_group_options: List[List[BaseProduct]] = []
+        need_child = (profile == VisitorProfile.FAMILY and children > 0) or (profile == VisitorProfile.STUDENT)
+        need_senior = seniors > 0
+
+        if need_child or need_senior:
+            adult_sample = adult_tickets[:min(3, len(adult_tickets))] if adult_tickets else []
+            child_sample = child_tickets[:min(2, len(child_tickets))] if child_tickets else []
+            senior_sample = senior_tickets[:min(2, len(senior_tickets))] if senior_tickets else []
+
+            for at in adult_sample:
+                if need_child and child_sample:
+                    for ct in child_sample:
+                        group = [at, ct]
+                        if need_senior and senior_sample:
+                            for st in senior_sample:
+                                ticket_group_options.append(group + [st])
+                        else:
+                            ticket_group_options.append(group)
+                elif need_senior and senior_sample:
+                    for st in senior_sample:
+                        ticket_group_options.append([at, st])
+                else:
+                    ticket_group_options.append([at])
+
+            if not ticket_group_options:
+                ticket_group_options = [[t] for t in tickets_list[:min(3, len(tickets_list))]]
+        else:
+            sample = tickets_list[:min(3, len(tickets_list))]
+            ticket_group_options = [[t] for t in sample]
+
+        adult_restaurants = [r for r in restaurants_list if self._is_adult_general(r)]
+        child_restaurants = [r for r in restaurants_list if self._is_child_only(r)]
+
+        restaurants_sample = restaurants_list[:min(8, len(restaurants_list))]
         if ProductCategory.RESTAURANT in required:
             restaurant_combos = []
-            max_rest = min(scenario.stay_days * 2, 4, len(restaurants_list))
-            sample_rest = restaurants_list[:min(8, len(restaurants_list))]
-            for r in sample_rest:
+            max_rest = min(scenario.stay_days * 2, 4, len(restaurants_sample))
+
+            for r in restaurants_sample:
                 restaurant_combos.append([r])
-            if len(sample_rest) >= 2:
-                for combo in combinations(sample_rest, 2):
+            if len(restaurants_sample) >= 2:
+                for combo in combinations(restaurants_sample, 2):
                     restaurant_combos.append(list(combo))
-            if len(sample_rest) >= 3 and scenario.stay_days >= 2:
-                for combo in combinations(sample_rest, 3):
+            if len(restaurants_sample) >= 3 and scenario.stay_days >= 2:
+                for combo in combinations(restaurants_sample, 3):
                     restaurant_combos.append(list(combo))
+
+            if need_child and child_restaurants:
+                extra_combos = []
+                child_sample = child_restaurants[:min(2, len(child_restaurants))]
+                adult_sample = adult_restaurants[:min(3, len(adult_restaurants))]
+                for cr in child_sample:
+                    for ar in adult_sample:
+                        extra_combos.append([ar, cr])
+                    for combo in combinations(adult_sample, min(2, len(adult_sample))):
+                        extra_combos.append(list(combo) + [cr])
+                restaurant_combos.extend(extra_combos)
         else:
             restaurant_combos = [[]]
 
@@ -394,11 +543,16 @@ class PackageComposer:
             for combo in combinations(coupon_list[:min(4, len(coupon_list))], r):
                 coupons_subsets.append(list(combo))
 
-        for ticket in tickets_sample:
+        if scenario.stay_days > 1:
+            hotels_sample = hotels_list[:min(3, len(hotels_list))] if hotels_list else [None]
+        else:
+            hotels_sample = [None]
+
+        for ticket_group in ticket_group_options:
             for hotel in hotels_sample:
                 for rest_combo in restaurant_combos:
                     for opt_combo in optional_subsets[:max_candidates]:
-                        products = [ticket]
+                        products = list(ticket_group)
                         if hotel:
                             products.append(hotel)
                         products.extend(rest_combo)

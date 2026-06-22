@@ -27,7 +27,10 @@ class ConstraintValidator:
         return issues
 
     def validate_with_breakdown(self, package: Package, season: Season = Season.FLAT,
-                                total_people: int = 1) -> PackageValidationBreakdown:
+                                total_people: int = 1,
+                                adults: int = 0,
+                                children: int = 0,
+                                seniors: int = 0) -> PackageValidationBreakdown:
         """运行所有验证规则，返回分维度 breakdown"""
         breakdown = PackageValidationBreakdown()
 
@@ -42,10 +45,12 @@ class ConstraintValidator:
         dup_issues.extend(self._check_duplicate_categories(package))
         dup_issues.extend(self._check_duplicate_same_type(package))
         dup_issues.extend(self._check_route_conflicts(package))
+        visitor_adults = adults if adults > 0 else total_people
+        dup_issues.extend(self._check_visitor_coverage(package, visitor_adults, children, seniors))
         breakdown.duplicate_rights = self._build_dim_result(
             "duplicate_rights", dup_issues,
-            pass_msg="同类权益无重复",
-            fail_msg="存在同类权益重复或线路冲突"
+            pass_msg="同类权益无重复，人群覆盖完整",
+            fail_msg="存在同类权益重复或人群覆盖不足"
         )
 
         coupon_issues = []
@@ -139,7 +144,7 @@ class ConstraintValidator:
         return issues
 
     def _check_duplicate_categories(self, package: Package) -> List[ValidationIssue]:
-        """检查同类权益重复（核心类别）"""
+        """检查同类权益重复（核心类别），但允许成人+儿童/老人的人群细分组合"""
         issues = []
         core_categories = {
             ProductCategory.TICKET,
@@ -148,14 +153,105 @@ class ConstraintValidator:
 
         for cat in core_categories:
             items = package.get_products_by_category(cat)
-            if len(items) > 1:
+            if len(items) <= 1:
+                continue
+
+            if cat == ProductCategory.TICKET:
+                tags_per_item = [set(it.product.tags) for it in items]
+                has_child_or_student = any(
+                    "儿童" in tags or "学生" in tags for tags in tags_per_item
+                )
+                has_senior = any(
+                    "老人" in tags or "老年" in tags for tags in tags_per_item
+                )
+                has_adult = any(
+                    "儿童" not in tags and "学生" not in tags
+                    and "老人" not in tags and "老年" not in tags
+                    for tags in tags_per_item
+                )
+
+                specialized_count = 0
+                if has_child_or_student:
+                    specialized_count += 1
+                if has_senior:
+                    specialized_count += 1
+
+                if has_adult and specialized_count > 0:
+                    child_items = [it for it, tags in zip(items, tags_per_item)
+                                   if "儿童" in tags or "学生" in tags]
+                    senior_items = [it for it, tags in zip(items, tags_per_item)
+                                    if "老人" in tags or "老年" in tags]
+                    adult_items = [it for it, tags in zip(items, tags_per_item)
+                                   if "儿童" not in tags and "学生" not in tags
+                                   and "老人" not in tags and "老年" not in tags]
+
+                    if len(child_items) <= 1 and len(senior_items) <= 1 and len(adult_items) <= 1:
+                        continue
+
+            issues.append(ValidationIssue(
+                level="error",
+                code="DUPLICATE_CORE_CATEGORY",
+                message=f"同类核心权益重复: {cat.value} 包含 {len(items)} 项",
+                products=[it.product.id for it in items],
+                detail=f"核心类别 {cat.value} 通常只需要一项或按人群(成人/儿童/老人)拆分的多项(每类最多1张)，当前添加了 {len(items)} 项，权益可能重复"
+            ))
+        return issues
+
+    def _check_visitor_coverage(self, package: Package,
+                                 adults: int, children: int,
+                                 seniors: int) -> List[ValidationIssue]:
+        """检查人群覆盖：门票/餐饮等按人数购买的产品是否覆盖所有人"""
+        issues = []
+        total_people = adults + children + seniors
+        if total_people <= 0:
+            return issues
+
+        tickets = package.get_products_by_category(ProductCategory.TICKET)
+        if tickets:
+            adult_covered = 0
+            child_covered = 0
+            senior_covered = 0
+            for it in tickets:
+                tags = set(it.product.tags)
+                if "儿童" in tags:
+                    child_covered += it.child_qty if it.child_qty > 0 else it.quantity
+                elif "学生" in tags:
+                    child_covered += it.child_qty if it.child_qty > 0 else it.quantity
+                elif "老人" in tags or "老年" in tags:
+                    senior_covered += it.senior_qty if it.senior_qty > 0 else it.quantity
+                else:
+                    adult_covered += it.adult_qty if it.adult_qty > 0 else (
+                        it.quantity - it.child_qty - it.senior_qty
+                        if it.adult_qty == 0 and (it.child_qty > 0 or it.senior_qty > 0)
+                        else it.quantity
+                    )
+
+            if children > 0 and child_covered < children:
                 issues.append(ValidationIssue(
-                    level="error",
-                    code="DUPLICATE_CORE_CATEGORY",
-                    message=f"同类核心权益重复: {cat.value} 包含 {len(items)} 项",
-                    products=[it.product.id for it in items],
-                    detail=f"核心类别 {cat.value} 通常只需要一项，当前添加了 {len(items)} 项，权益重复"
+                    level="warning",
+                    code="VISITOR_CHILD_NOT_COVERED",
+                    message=f"儿童未完全覆盖: 需要{children}人，仅覆盖{child_covered}人",
+                    products=[it.product.id for it in tickets],
+                    detail="建议添加儿童优惠票或确认门票可用于儿童"
                 ))
+            if seniors > 0 and senior_covered < seniors:
+                issues.append(ValidationIssue(
+                    level="warning",
+                    code="VISITOR_SENIOR_NOT_COVERED",
+                    message=f"老人未完全覆盖: 需要{seniors}人，仅覆盖{senior_covered}人",
+                    products=[it.product.id for it in tickets],
+                    detail="建议添加老人优惠票或确认门票可用于老人"
+                ))
+            if adults > 0 and adult_covered < adults and child_covered + senior_covered < total_people:
+                if (adult_covered + child_covered + senior_covered) < total_people:
+                    issues.append(ValidationIssue(
+                        level="warning",
+                        code="VISITOR_ADULT_NOT_COVERED",
+                        message=f"成人未完全覆盖: 需要{adults}人，仅覆盖{adult_covered}人",
+                        products=[it.product.id for it in tickets],
+                        detail="建议添加成人门票"
+                    ))
+
         return issues
 
     def _check_duplicate_same_type(self, package: Package) -> List[ValidationIssue]:

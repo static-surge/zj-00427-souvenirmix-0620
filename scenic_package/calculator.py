@@ -8,6 +8,7 @@ from .models import (
     InventoryImpact, ProductCategory, Ticket, Hotel,
     PackageProfitComparison, PackageValidationBreakdown,
     ValidationIssue, DimensionCheckResult, TrafficImpact,
+    VisitorProfile,
 )
 from .data_loader import ScenicDataStore
 
@@ -52,26 +53,73 @@ class ProfitCalculator:
     def __init__(self, data_store: ScenicDataStore):
         self.data_store = data_store
 
+    @staticmethod
+    def _is_child_ticket(t: Ticket) -> bool:
+        tags = set(t.tags)
+        return "儿童" in tags or "学生" in tags
+
+    @staticmethod
+    def _is_senior_ticket(t: Ticket) -> bool:
+        tags = set(t.tags)
+        return "老人" in tags or "老年" in tags
+
+    @staticmethod
+    def _is_adult_ticket(t: Ticket) -> bool:
+        return not ProfitCalculator._is_child_ticket(t) and not ProfitCalculator._is_senior_ticket(t)
+
     def calculate_benchmark(self, scenario: Scenario,
                             packages: List[Package]) -> BenchmarkComparison:
         """计算基准对比数据"""
         people = scenario.visitor.total_people
+        adults = scenario.visitor.adults
+        children = scenario.visitor.children
+        seniors = scenario.visitor.seniors
         days = scenario.stay_days
         profile_key = scenario.visitor.profile.value
         season = scenario.season
 
         tickets = self.data_store.tickets
-        avg_ticket_price = 0.0
-        avg_ticket_cost = 0.0
+        base_ticket_revenue = 0.0
+        base_ticket_cost = 0.0
+
         if tickets:
             suitable = [t for t in tickets
                         if not t.suitable_profiles or scenario.visitor.profile in t.suitable_profiles]
             calc_tickets = suitable if suitable else tickets
-            avg_ticket_price = sum(t.price for t in calc_tickets) / len(calc_tickets)
-            avg_ticket_cost = sum(t.cost for t in calc_tickets) / len(calc_tickets)
 
-        base_ticket_revenue = avg_ticket_price * people
-        base_ticket_cost = avg_ticket_cost * people
+            adult_ts = [t for t in calc_tickets if self._is_adult_ticket(t)]
+            child_ts = [t for t in calc_tickets if self._is_child_ticket(t)]
+            senior_ts = [t for t in calc_tickets if self._is_senior_ticket(t)]
+
+            if adults + seniors > 0 and adult_ts:
+                avg_a_price = sum(t.price for t in adult_ts) / len(adult_ts)
+                avg_a_cost = sum(t.cost for t in adult_ts) / len(adult_ts)
+                base_ticket_revenue += avg_a_price * (adults + seniors)
+                base_ticket_cost += avg_a_cost * (adults + seniors)
+
+            if children > 0 and child_ts:
+                avg_c_price = sum(t.price for t in child_ts) / len(child_ts)
+                avg_c_cost = sum(t.cost for t in child_ts) / len(child_ts)
+                base_ticket_revenue += avg_c_price * children
+                base_ticket_cost += avg_c_cost * children
+            elif children > 0 and adult_ts:
+                avg_a_price = sum(t.price for t in adult_ts) / len(adult_ts)
+                avg_a_cost = sum(t.cost for t in adult_ts) / len(adult_ts)
+                base_ticket_revenue += avg_a_price * children
+                base_ticket_cost += avg_a_cost * children
+
+            if seniors > 0 and senior_ts:
+                avg_s_price = sum(t.price for t in senior_ts) / len(senior_ts)
+                avg_s_cost = sum(t.cost for t in senior_ts) / len(senior_ts)
+                already_senior = sum(t.price for t in senior_ts) / len(senior_ts) if senior_ts else 0
+                pass
+
+            if base_ticket_revenue == 0:
+                avg_ticket_price = sum(t.price for t in calc_tickets) / len(calc_tickets)
+                avg_ticket_cost = sum(t.cost for t in calc_tickets) / len(calc_tickets)
+                base_ticket_revenue = avg_ticket_price * people
+                base_ticket_cost = avg_ticket_cost * people
+
         base_ticket_profit = base_ticket_revenue - base_ticket_cost
 
         if packages:
@@ -189,18 +237,51 @@ class ProfitCalculator:
         return result
 
     def _get_ticket_only_baseline(self, scenario: Scenario) -> Tuple[float, float]:
-        """获取门票单独销售的基准(客单价, 毛利)"""
-        people = scenario.visitor.total_people
+        """获取门票单独销售的基准(客单价, 毛利) - 按成人/儿童/老人人群拆分计算"""
+        adults = scenario.visitor.adults
+        children = scenario.visitor.children
+        seniors = scenario.visitor.seniors
+        total = scenario.visitor.total_people
         tickets = self.data_store.tickets
         if not tickets:
             return 0.0, 0.0
         suitable = [t for t in tickets
                     if not t.suitable_profiles or scenario.visitor.profile in t.suitable_profiles]
         calc_tickets = suitable if suitable else tickets
-        avg_ticket_price = sum(t.price for t in calc_tickets) / len(calc_tickets)
-        avg_ticket_cost = sum(t.cost for t in calc_tickets) / len(calc_tickets)
-        return (avg_ticket_price * people,
-                (avg_ticket_price - avg_ticket_cost) * people)
+
+        adult_ts = [t for t in calc_tickets if self._is_adult_ticket(t)]
+        child_ts = [t for t in calc_tickets if self._is_child_ticket(t)]
+        senior_ts = [t for t in calc_tickets if self._is_senior_ticket(t)]
+
+        total_revenue = 0.0
+        total_cost = 0.0
+
+        if adults + seniors > 0 and adult_ts:
+            avg_a_price = sum(t.price for t in adult_ts) / len(adult_ts)
+            avg_a_cost = sum(t.cost for t in adult_ts) / len(adult_ts)
+            total_revenue += avg_a_price * (adults + seniors)
+            total_cost += avg_a_cost * (adults + seniors)
+
+        if children > 0:
+            if child_ts:
+                avg_c_price = sum(t.price for t in child_ts) / len(child_ts)
+                avg_c_cost = sum(t.cost for t in child_ts) / len(child_ts)
+            elif adult_ts:
+                avg_c_price = sum(t.price for t in adult_ts) / len(adult_ts)
+                avg_c_cost = sum(t.cost for t in adult_ts) / len(adult_ts)
+            else:
+                avg_c_price = 0
+                avg_c_cost = 0
+            total_revenue += avg_c_price * children
+            total_cost += avg_c_cost * children
+
+        if total_revenue == 0:
+            avg_ticket_price = sum(t.price for t in calc_tickets) / len(calc_tickets)
+            avg_ticket_cost = sum(t.cost for t in calc_tickets) / len(calc_tickets)
+            total_revenue = avg_ticket_price * total
+            total_cost = avg_ticket_cost * total
+
+        return (total_revenue, total_revenue - total_cost)
 
     def calculate_package_profit_comparison(
             self, package: Package, scenario: Scenario) -> PackageProfitComparison:

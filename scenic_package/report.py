@@ -229,7 +229,17 @@ class ReportGenerator:
         for i, item in enumerate(pkg.items, 1):
             icon = CATEGORY_ICONS.get(item.product.category, "📌")
             cat_name = item.product.category.value
-            qty_str = f" x{item.quantity}" if item.quantity > 1 else ""
+            has_breakdown = (item.adult_qty > 0 or item.child_qty > 0 or item.senior_qty > 0) and (
+                item.adult_qty + item.child_qty + item.senior_qty == item.quantity
+                and not (item.adult_qty == item.quantity and item.child_qty == 0 and item.senior_qty == 0)
+            )
+            if has_breakdown:
+                qty_str = f" [{item.quantity_breakdown}]"
+            elif item.quantity > 1:
+                qty_str = f" x{item.quantity}"
+            else:
+                qty_str = ""
+
             coupon_str = ""
             if item.applied_coupon:
                 c = item.applied_coupon
@@ -241,7 +251,7 @@ class ReportGenerator:
             lines.append(
                 f"    {i:2d}. {icon} {item.product.name:<30} "
                 f"{_c(cat_name, CYAN):<12} "
-                f"¥{item.product.price:>7.0f}{qty_str:<6} "
+                f"¥{item.product.price:>7.0f}{qty_str:<18} "
                 f"= {_c(f'¥{item.discounted_price:>8.0f}', GREEN)}{coupon_str}"
             )
 
