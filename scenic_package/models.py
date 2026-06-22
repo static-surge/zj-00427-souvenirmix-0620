@@ -407,3 +407,79 @@ class PackageReport:
     validation_breakdowns: Dict[str, PackageValidationBreakdown] = field(default_factory=dict)
     profit_comparisons: Dict[str, PackageProfitComparison] = field(default_factory=dict)
     timestamp: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+
+
+@dataclass
+class TrafficImpact:
+    """客流影响结构化指标 - 转化率/复购/客流带动"""
+    season: Season
+    demand_multiplier: float
+    price_sensitivity: float
+    inventory_pressure: float
+    price_fit: float
+    conversion_rate: float
+    repeat_rate: float
+    traffic_impact: float
+
+
+@dataclass
+class StrategyConfig:
+    """经营策略配置 - 淡季促销/旺季控量等
+
+    season: 客流季节(决定需求/价格敏感度/库存压力基础系数)
+    discount_intensity: 额外促销优惠力度(0~0.5), 叠加在套餐实付之上
+    inventory_pressure: 库存余量压力系数(>1 收紧控量, <1 释放余量)
+    budget_multiplier: 游客预算缩放(反映淡旺季支付意愿差异)
+    """
+    key: str
+    label: str
+    season: Season
+    discount_intensity: float = 0.0
+    inventory_pressure: float = 1.0
+    budget_multiplier: float = 1.0
+    description: str = ""
+
+
+@dataclass
+class ComparisonConfig:
+    """策略对比配置 - 同一批数据在多策略下的对比基线"""
+    name: str
+    description: str
+    visitor: Visitor
+    stay_days: int
+    budget_min: float
+    budget_max: float
+    date: str
+    preferred_tags: List[str] = field(default_factory=list)
+    excluded_tags: List[str] = field(default_factory=list)
+    strategies: List[StrategyConfig] = field(default_factory=list)
+
+
+@dataclass
+class StrategyResult:
+    """单个策略的对比结果"""
+    config: StrategyConfig
+    scenario: Scenario
+    recommended: List[Package]
+    top_package: Optional[Package]
+    base_price: float
+    promotion_discount: float
+    strategy_price: float
+    strategy_cost: float
+    strategy_profit: float
+    base_profit: float
+    visitor_savings: float
+    discount_rate: float
+    traffic: TrafficImpact
+    benchmark: BenchmarkComparison
+    inventory_impacts: List[InventoryImpact]
+    inventory_tight_count: int
+    notes: List[str] = field(default_factory=list)
+
+
+@dataclass
+class StrategyComparison:
+    """策略对比报告"""
+    config: ComparisonConfig
+    results: List[StrategyResult]
+    timestamp: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))

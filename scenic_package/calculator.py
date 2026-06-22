@@ -7,7 +7,7 @@ from .models import (
     Package, PackageItem, Scenario, Season, BenchmarkComparison,
     InventoryImpact, ProductCategory, Ticket, Hotel,
     PackageProfitComparison, PackageValidationBreakdown,
-    ValidationIssue, DimensionCheckResult,
+    ValidationIssue, DimensionCheckResult, TrafficImpact,
 )
 from .data_loader import ScenicDataStore
 
@@ -99,42 +99,65 @@ class ProfitCalculator:
             seasonality_impact=season_impact,
         )
 
-    def _analyze_seasonality_impact(self, scenario: Scenario,
-                                    packages: List[Package]) -> str:
-        """分析淡旺季客流影响"""
+    def calculate_traffic_impact(self, scenario: Scenario,
+                                reference_price: float) -> TrafficImpact:
+        """计算结构化客流影响指标
+
+        reference_price 用于评估价格契合度: 传套餐均价可得基准客流,
+        传策略调整后实付价可反映促销/控量对转化的影响。
+        """
         season = scenario.season
         factors = SEASONALITY_FACTORS[season]
         profile_key = scenario.visitor.profile.value
         p_factors = PROFILE_FACTORS.get(profile_key, PROFILE_FACTORS["solo"])
 
-        avg_pkg = sum(p.total_discounted for p in packages) / len(packages) if packages else 0
         budget_mid = (scenario.budget_min + scenario.budget_max) / 2
-        price_fit = 1 - abs(avg_pkg - budget_mid) / (budget_mid + 1)
-        price_fit = max(0, min(1, price_fit))
+        price_fit = 1 - abs(reference_price - budget_mid) / (budget_mid + 1)
+        price_fit = max(0.0, min(1.0, price_fit))
 
         conversion_rate = 0.3 + 0.4 * price_fit * factors["price_sensitivity"]
         repeat_rate = 0.1 + 0.15 * factors["upsell_potential"] * p_factors["upsell_factor"]
-
         people = scenario.visitor.total_people
         traffic_impact = people * factors["demand_multiplier"] * conversion_rate
 
+        return TrafficImpact(
+            season=season,
+            demand_multiplier=factors["demand_multiplier"],
+            price_sensitivity=factors["price_sensitivity"],
+            inventory_pressure=factors["inventory_pressure"],
+            price_fit=price_fit,
+            conversion_rate=conversion_rate,
+            repeat_rate=repeat_rate,
+            traffic_impact=traffic_impact,
+        )
+
+    def _describe_traffic_impact(self, ti: TrafficImpact) -> str:
+        """将客流影响指标转为可读文本"""
+        factors = SEASONALITY_FACTORS[ti.season]
         parts = []
-        if season == Season.PEAK:
-            parts.append(f"旺季客流加成: +{int((factors['demand_multiplier']-1)*100)}%")
-            parts.append(f"预计转化率: {conversion_rate*100:.0f}% (对价格较不敏感)")
-            parts.append(f"库存压力: 较高(系数 {factors['inventory_pressure']})")
-        elif season == Season.OFF_PEAK:
-            parts.append(f"淡季客流折减: {int(factors['demand_multiplier']*100)}%")
-            parts.append(f"预计转化率: {conversion_rate*100:.0f}% (价格敏感度高)")
+        if ti.season == Season.PEAK:
+            parts.append(f"旺季客流加成: +{int((ti.demand_multiplier-1)*100)}%")
+            parts.append(f"预计转化率: {ti.conversion_rate*100:.0f}% (对价格较不敏感)")
+            parts.append(f"库存压力: 较高(系数 {ti.inventory_pressure})")
+        elif ti.season == Season.OFF_PEAK:
+            parts.append(f"淡季客流折减: {int(ti.demand_multiplier*100)}%")
+            parts.append(f"预计转化率: {ti.conversion_rate*100:.0f}% (价格敏感度高)")
             parts.append(f"套餐对淡季拉动: +{int((factors['upsell_potential']-1)*100)}% 附加消费")
         else:
             parts.append(f"平季客流: 基准水平")
-            parts.append(f"预计转化率: {conversion_rate*100:.0f}%")
+            parts.append(f"预计转化率: {ti.conversion_rate*100:.0f}%")
 
-        parts.append(f"预计复购倾向: {repeat_rate*100:.0f}%")
-        parts.append(f"潜在客流带动: ~{int(traffic_impact)}人次(含同行者)")
+        parts.append(f"预计复购倾向: {ti.repeat_rate*100:.0f}%")
+        parts.append(f"潜在客流带动: ~{int(ti.traffic_impact)}人次(含同行者)")
 
         return "; ".join(parts)
+
+    def _analyze_seasonality_impact(self, scenario: Scenario,
+                                    packages: List[Package]) -> str:
+        """分析淡旺季客流影响"""
+        avg_pkg = sum(p.total_discounted for p in packages) / len(packages) if packages else 0
+        ti = self.calculate_traffic_impact(scenario, avg_pkg)
+        return self._describe_traffic_impact(ti)
 
     def calculate_inventory_impact(self, packages: List[Package],
                                    scenario: Scenario) -> List[InventoryImpact]:

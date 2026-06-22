@@ -7,7 +7,8 @@ from .models import (
     PackageReport, Package, PackageItem, ProductCategory,
     ValidationIssue, Scenario, Season, InventoryImpact,
     PackageValidationBreakdown, DimensionCheckResult,
-    PackageProfitComparison,
+    PackageProfitComparison, StrategyComparison, StrategyResult,
+    TrafficImpact,
 )
 
 
@@ -523,3 +524,234 @@ class ReportGenerator:
                 "detail": pc.detail,
             }
         return result
+
+    # ------------------------------------------------------------------
+    # 策略对比报告
+    # ------------------------------------------------------------------
+
+    def render_comparison_text(self, comparison: StrategyComparison) -> str:
+        """生成策略对比文本报告"""
+        lines = []
+        lines.append(self._render_comparison_header(comparison))
+        lines.append(self._render_comparison_baseline(comparison))
+        for idx, res in enumerate(comparison.results, 1):
+            lines.append(self._render_strategy_detail(res, idx))
+        lines.append(self._render_comparison_table(comparison))
+        lines.append(self._render_comparison_advice(comparison))
+        lines.append(f"\n{self._bar()}")
+        lines.append(f"{_c(f'报告生成时间: {comparison.timestamp}', CYAN)}")
+        return "\n".join(lines)
+
+    def _render_comparison_header(self, comparison: StrategyComparison) -> str:
+        cfg = comparison.config
+        labels = " vs ".join(r.config.label for r in comparison.results)
+        return (
+            f"\n{self._bar()}\n"
+            f"{_c('  ⚖️  景区经营策略对比  ', BOLD + HEADER)}\n"
+            f"{_c('  SCENIC STRATEGY COMPARISON  ', HEADER)}\n"
+            f"{self._bar()}\n"
+            f"{_c(f'对比: {labels}', BOLD)}\n"
+            f"{_c(f'场景: {cfg.name}', BOLD)}\n"
+            f"{_c(f'描述: {cfg.description}', CYAN)}"
+        )
+
+    def _render_comparison_baseline(self, comparison: StrategyComparison) -> str:
+        cfg = comparison.config
+        v = cfg.visitor
+        lines = [self._section("📋 对比基线 (同一批数据)")]
+        lines.append(f"  {_c('游客画像:', BOLD)} {v.profile.value} "
+                     f"(成人{v.adults}/儿童{v.children}/老人{v.seniors}，共{v.total_people}人)")
+        lines.append(f"  {_c('停留天数:', BOLD)} {cfg.stay_days}天")
+        lines.append(f"  {_c('基准预算:', BOLD)} {_c(f'¥{cfg.budget_min:,.0f}', GREEN)} ~ "
+                     f"{_c(f'¥{cfg.budget_max:,.0f}', GREEN)}")
+        lines.append(f"  {_c('出行日期:', BOLD)} {cfg.date}")
+        if cfg.preferred_tags:
+            lines.append(f"  {_c('偏好标签:', BOLD)} {', '.join(cfg.preferred_tags)}")
+        if cfg.excluded_tags:
+            lines.append(f"  {_c('排除标签:', BOLD)} {', '.join(cfg.excluded_tags)}")
+        lines.append(f"  {_c('数据来源:', BOLD)} 同一批门票/住宿/演艺/文创/优惠券/库存")
+        return "\n".join(lines)
+
+    def _render_strategy_detail(self, res: StrategyResult, idx: int) -> str:
+        sc = res.config
+        lines = [self._section(f"▶ 策略{idx}：{sc.label}")]
+        lines.append(f"  {_c('季节:', BOLD)} {SEASON_CN.get(sc.season, sc.season.value)}  "
+                     f"{_c('优惠力度:', BOLD)} {sc.discount_intensity*100:.0f}%  "
+                     f"{_c('库存压力:', BOLD)} {sc.inventory_pressure:.2f}  "
+                     f"{_c('预算系数:', BOLD)} {sc.budget_multiplier:.2f}")
+        if sc.description:
+            lines.append(f"  {_c(sc.description, CYAN)}")
+
+        top = res.top_package
+        if not top:
+            lines.append(f"  {_c('⚠️  未组合出符合预算与约束的有效套餐', YELLOW)}")
+            for n in res.notes:
+                lines.append(f"  - {n}")
+            return "\n".join(lines)
+
+        lines.append(f"\n  {_c('⭐ 推荐套餐:', BOLD)} 综合评分 {top.score:.1f}")
+        for i, item in enumerate(top.items, 1):
+            icon = CATEGORY_ICONS.get(item.product.category, "📌")
+            qty_str = f" x{item.quantity}" if item.quantity > 1 else ""
+            lines.append(
+                f"    {i:2d}. {icon} {item.product.name:<28} "
+                f"{_c(item.product.category.value, CYAN):<10} "
+                f"¥{item.discounted_price:>7,.0f}{qty_str}"
+            )
+
+        lines.append(f"  {'─' * 60}")
+        lines.append(f"  {_c('💰 经济指标 (策略调整后):', BOLD)}")
+        lines.append(f"    套餐原价:   ¥{top.total_price:>10,.0f}")
+        lines.append(f"    优惠券节省: {_c(f'-¥{top.total_savings:>9,.0f}', GREEN)}")
+        if res.promotion_discount > 0:
+            lines.append(f"    策略促销:   {_c(f'-¥{res.promotion_discount:>9,.0f}', GREEN)}")
+        lines.append(f"    {_c('策略后实付: ¥{:>10,.0f}'.format(res.strategy_price), BOLD + GREEN)}")
+        lines.append(f"    套餐成本:   ¥{res.strategy_cost:>10,.0f}")
+        margin_pct = (res.strategy_profit / res.strategy_price * 100) if res.strategy_price > 0 else 0.0
+        lines.append(f"    {_c('毛利金额:   ¥{:>10,.0f}'.format(res.strategy_profit), BOLD)} "
+                     f"({_c(f'毛利率 {margin_pct:.1f}%', CYAN)})")
+        lines.append(f"    {_c('游客累计节省: ¥{:>10,.0f}'.format(res.visitor_savings), BOLD + GREEN)} "
+                     f"({_c(f'整体折扣 {res.discount_rate:.1f}%', CYAN)})")
+
+        ti = res.traffic
+        lines.append(f"\n  {_c('📊 客流影响:', BOLD)}")
+        lines.append(f"    转化率: {ti.conversion_rate*100:.0f}%   "
+                     f"复购倾向: {ti.repeat_rate*100:.0f}%   "
+                     f"潜在客流带动: ~{int(ti.traffic_impact)}人次")
+        lines.append(f"    库存紧张项: {res.inventory_tight_count} 个")
+
+        for n in res.notes:
+            lines.append(f"  - {_c(n, YELLOW)}")
+        return "\n".join(lines)
+
+    def _render_comparison_table(self, comparison: StrategyComparison) -> str:
+        results = comparison.results
+        if len(results) < 2:
+            return ""
+        a, b = results[0], results[1]
+        label_a, label_b = a.config.label, b.config.label
+        lines = [self._section("📈 策略对比汇总")]
+
+        diff_title = f"差异({label_b}-{label_a})"
+        lines.append(f"  {_c('指标', BOLD):<20} {label_a:>14} {label_b:>14} "
+                     f"{_c(diff_title, BOLD):>16}")
+        lines.append(f"  {'─' * 70}")
+
+        rows = [
+            ("推荐套餐实付(¥)", a.strategy_price, b.strategy_price, "{:,.0f}"),
+            ("套餐毛利(¥)", a.strategy_profit, b.strategy_profit, "{:,.0f}"),
+            ("游客节省(¥)", a.visitor_savings, b.visitor_savings, "{:,.0f}"),
+            ("整体折扣率(%)", a.discount_rate, b.discount_rate, "{:.1f}"),
+            ("预计转化率(%)", a.traffic.conversion_rate * 100,
+             b.traffic.conversion_rate * 100, "{:.0f}"),
+            ("潜在客流(人次)", a.traffic.traffic_impact, b.traffic.traffic_impact, "{:.0f}"),
+            ("复购倾向(%)", a.traffic.repeat_rate * 100, b.traffic.repeat_rate * 100, "{:.0f}"),
+            ("库存紧张项(个)", float(a.inventory_tight_count),
+             float(b.inventory_tight_count), "{:.0f}"),
+        ]
+        for name, va, vb, fmt in rows:
+            delta = vb - va
+            sign = "+" if delta >= 0 else ""
+            dcolor = GREEN if delta >= 0 else LEVEL_STYLES.get("error", "")
+            lines.append(
+                f"  {name:<20} {fmt.format(va):>14} {fmt.format(vb):>14} "
+                f"{_c(f'{sign}{fmt.format(delta)}', dcolor):>16}"
+            )
+        return "\n".join(lines)
+
+    def _render_comparison_advice(self, comparison: StrategyComparison) -> str:
+        results = comparison.results
+        lines = [self._section("💡 经营建议")]
+        if len(results) < 2:
+            return "\n".join(lines)
+        a, b = results[0], results[1]
+        la, lb = a.config.label, b.config.label
+
+        higher = la if a.strategy_profit >= b.strategy_profit else lb
+        lower = lb if higher == la else la
+        lines.append(f"  {_c(f'单组毛利: {higher} 高于 {lower}', CYAN)}")
+
+        if a.visitor_savings >= b.visitor_savings:
+            msg = f"游客节省: {la} 更让利 (¥{a.visitor_savings:,.0f} ≥ ¥{b.visitor_savings:,.0f})"
+        else:
+            msg = f"游客节省: {lb} 更让利 (¥{b.visitor_savings:,.0f} > ¥{a.visitor_savings:,.0f})"
+        lines.append(f"  {_c(msg, CYAN)}")
+
+        if a.traffic.conversion_rate >= b.traffic.conversion_rate:
+            msg = (f"客流转化率: {la} 更高 ({a.traffic.conversion_rate*100:.0f}% "
+                   f"> {b.traffic.conversion_rate*100:.0f}%)")
+        else:
+            msg = (f"客流转化率: {lb} 更高 ({b.traffic.conversion_rate*100:.0f}% "
+                   f"> {a.traffic.conversion_rate*100:.0f}%)")
+        lines.append(f"  {_c(msg, CYAN)}")
+
+        if b.inventory_tight_count > a.inventory_tight_count:
+            msg = f"库存压力: {lb} 更紧 ({b.inventory_tight_count} > {a.inventory_tight_count} 项紧张)"
+            lines.append(f"  {_c(msg, YELLOW)}")
+        elif a.inventory_tight_count > b.inventory_tight_count:
+            msg = f"库存压力: {la} 更紧 ({a.inventory_tight_count} > {b.inventory_tight_count} 项紧张)"
+            lines.append(f"  {_c(msg, YELLOW)}")
+
+        conclusion = "结论: 淡季宜用促销换客流、释放库存余量; 旺季宜控量保毛利、收紧库存配额"
+        lines.append(f"  {_c(conclusion, GREEN)}")
+        return "\n".join(lines)
+
+    def render_comparison_json(self, comparison: StrategyComparison) -> str:
+        """生成策略对比JSON报告"""
+        cfg = comparison.config
+        data = {
+            "timestamp": comparison.timestamp,
+            "name": cfg.name,
+            "description": cfg.description,
+            "baseline": {
+                "visitor": {
+                    "profile": cfg.visitor.profile.value,
+                    "adults": cfg.visitor.adults,
+                    "children": cfg.visitor.children,
+                    "seniors": cfg.visitor.seniors,
+                    "total_people": cfg.visitor.total_people,
+                },
+                "stay_days": cfg.stay_days,
+                "budget_min": cfg.budget_min,
+                "budget_max": cfg.budget_max,
+                "date": cfg.date,
+                "preferred_tags": cfg.preferred_tags,
+                "excluded_tags": cfg.excluded_tags,
+            },
+            "strategies": [self._strategy_result_to_dict(r) for r in comparison.results],
+        }
+        return json.dumps(data, ensure_ascii=False, indent=2)
+
+    def _strategy_result_to_dict(self, res: StrategyResult) -> dict:
+        sc = res.config
+        margin = (res.strategy_profit / res.strategy_price * 100) if res.strategy_price > 0 else 0.0
+        return {
+            "key": sc.key,
+            "label": sc.label,
+            "season": sc.season.value,
+            "discount_intensity": sc.discount_intensity,
+            "inventory_pressure": sc.inventory_pressure,
+            "budget_multiplier": sc.budget_multiplier,
+            "description": sc.description,
+            "recommended_package": self._pkg_to_dict(res.top_package) if res.top_package else None,
+            "recommended_top3": [self._pkg_to_dict(p) for p in res.recommended],
+            "economics": {
+                "base_price": res.base_price,
+                "promotion_discount": res.promotion_discount,
+                "strategy_price": res.strategy_price,
+                "strategy_cost": res.strategy_cost,
+                "strategy_profit": res.strategy_profit,
+                "base_profit": res.base_profit,
+                "visitor_savings": res.visitor_savings,
+                "discount_rate": res.discount_rate,
+                "margin_pct": round(margin, 2),
+            },
+            "traffic": {
+                "conversion_rate_pct": round(res.traffic.conversion_rate * 100, 2),
+                "repeat_rate_pct": round(res.traffic.repeat_rate * 100, 2),
+                "traffic_impact": round(res.traffic.traffic_impact, 2),
+                "price_fit": round(res.traffic.price_fit, 3),
+            },
+            "inventory_tight_count": res.inventory_tight_count,
+            "notes": res.notes,
+        }

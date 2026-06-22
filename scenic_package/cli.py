@@ -6,10 +6,12 @@ import os
 from pathlib import Path
 
 from .data_loader import (
-    ScenicDataStore, load_scenario, DataLoadError, InvalidFileError
+    ScenicDataStore, load_scenario, load_comparison_config,
+    DataLoadError, InvalidFileError
 )
 from .composer import PackageComposer
 from .calculator import ProfitCalculator
+from .comparator import StrategyComparator
 from .report import ReportGenerator, PackageReport
 
 
@@ -29,6 +31,10 @@ EPILOG = """
 
   # 关闭彩色输出
   scenic-package -d ./data -s scenario.json --no-color
+
+  # 经营策略对比(淡季促销 vs 旺季控量)，同一批数据在不同季节/库存/优惠力度下
+  scenic-package -d ./data --compare ./data/scenarios/strategy_comparison.json
+  scenic-package -d ./data --compare ./data/scenarios/strategy_comparison.json --format json -o cmp.json
 
 数据文件说明:
   必需放在 --data-dir 指定目录下:
@@ -97,6 +103,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--no-color",
         action="store_true",
         help="关闭终端彩色输出",
+    )
+
+    parser.add_argument(
+        "--compare",
+        type=str,
+        help="经营策略对比配置文件路径 (淡季促销 vs 旺季控量等策略对比)",
     )
 
     parser.add_argument(
@@ -268,6 +280,55 @@ def _run_examples(data_dir: str, no_color: bool) -> int:
     return ret
 
 
+def _run_comparison(data_store: ScenicDataStore, config_path: str,
+                    output_format: str, output_file: str,
+                    no_color: bool) -> int:
+    """运行经营策略对比"""
+    red = "" if no_color else "\033[91m"
+    green = "" if no_color else "\033[92m"
+    reset = "" if no_color else "\033[0m"
+
+    try:
+        config = load_comparison_config(config_path)
+    except InvalidFileError as e:
+        print(f"{red}对比配置文件错误: {e}{reset}", file=sys.stderr)
+        return 1
+    except DataLoadError as e:
+        print(f"{red}对比配置加载失败: {e}{reset}", file=sys.stderr)
+        return 1
+
+    comparator = StrategyComparator(data_store)
+    try:
+        comparison = comparator.compare(config)
+    except ValueError as e:
+        print(f"{red}策略对比失败: {e}{reset}", file=sys.stderr)
+        return 1
+    except Exception as e:
+        print(f"{red}策略对比异常: {e}{reset}", file=sys.stderr)
+        return 2
+
+    reporter = ReportGenerator(use_color=not no_color)
+    if output_format == "json":
+        content = reporter.render_comparison_json(comparison)
+    else:
+        content = reporter.render_comparison_text(comparison)
+
+    if output_file:
+        try:
+            out_path = Path(output_file)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write(content)
+            print(f"{green}对比报告已保存到: {out_path.resolve()}{reset}")
+        except OSError as e:
+            print(f"{red}写入输出文件失败: {e}{reset}", file=sys.stderr)
+            return 1
+    else:
+        print(content)
+
+    return 0
+
+
 def main(argv=None) -> int:
     """主入口函数"""
     parser = build_arg_parser()
@@ -302,6 +363,16 @@ def main(argv=None) -> int:
 
     if args.run_examples:
         return _run_examples(data_dir, no_color)
+
+    if args.compare:
+        compare_path = os.path.abspath(args.compare)
+        return _run_comparison(
+            data_store=data_store,
+            config_path=compare_path,
+            output_format=args.format,
+            output_file=args.output,
+            no_color=no_color,
+        )
 
     if not args.scenario:
         print(f"{red}错误: 请通过 --scenario 指定场景配置文件{reset}", file=sys.stderr)

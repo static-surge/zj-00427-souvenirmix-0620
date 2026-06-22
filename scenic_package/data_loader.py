@@ -10,7 +10,8 @@ from .models import (
     ProductCategory, VisitorProfile, Season,
     Ticket, CableCar, ShuttleBus, Hotel, Restaurant,
     Performance, Merchandise, Coupon, InventoryItem,
-    Visitor, Scenario, TimeSlot, BaseProduct
+    Visitor, Scenario, TimeSlot, BaseProduct,
+    StrategyConfig, ComparisonConfig,
 )
 
 
@@ -439,6 +440,83 @@ def load_scenario(filepath: str) -> Scenario:
         raise SchemaValidationError(f"scenario 错误: {str(e)}")
 
     return scenario
+
+
+def load_comparison_config(filepath: str) -> ComparisonConfig:
+    """加载经营策略对比配置"""
+    data = load_json_file(filepath)
+    ctx = "comparison_config"
+    _validate_required_fields(data, [
+        "name", "description", "visitor", "stay_days",
+        "budget_min", "budget_max", "date", "strategies"
+    ], ctx)
+
+    v = data["visitor"]
+    _validate_required_fields(v, ["profile", "adults"], "comparison_config.visitor")
+    try:
+        visitor = Visitor(
+            profile=VisitorProfile(v["profile"]),
+            adults=int(v.get("adults", 1)),
+            children=int(v.get("children", 0)),
+            seniors=int(v.get("seniors", 0)),
+            total_people=int(v.get("total_people", 0)),
+        )
+    except ValueError as e:
+        raise SchemaValidationError(f"comparison_config.visitor 错误: {str(e)}")
+
+    raw_strategies = data["strategies"]
+    if not isinstance(raw_strategies, list):
+        raise SchemaValidationError("comparison_config.strategies 必须是列表")
+
+    strategies: List[StrategyConfig] = []
+    for i, s in enumerate(raw_strategies):
+        sctx = f"comparison_config.strategies[{i}]"
+        _validate_required_fields(s, ["key", "label", "season"], sctx)
+        try:
+            season = Season(s["season"])
+        except ValueError:
+            raise SchemaValidationError(f"{sctx} 无效的 season: {s['season']}")
+
+        di = float(s.get("discount_intensity", 0.0))
+        if di < 0 or di > 0.5:
+            raise SchemaValidationError(f"{sctx} discount_intensity 需在 0-0.5 之间")
+        ip = float(s.get("inventory_pressure", 1.0))
+        if ip <= 0 or ip > 3:
+            raise SchemaValidationError(f"{sctx} inventory_pressure 需在 (0,3] 之间")
+        bm = float(s.get("budget_multiplier", 1.0))
+        if bm <= 0 or bm > 2:
+            raise SchemaValidationError(f"{sctx} budget_multiplier 需在 (0,2] 之间")
+
+        strategies.append(StrategyConfig(
+            key=str(s["key"]),
+            label=str(s["label"]),
+            season=season,
+            discount_intensity=di,
+            inventory_pressure=ip,
+            budget_multiplier=bm,
+            description=str(s.get("description", "")),
+        ))
+
+    if len(strategies) < 2:
+        raise SchemaValidationError("comparison_config.strategies 至少需要 2 个策略进行对比")
+
+    try:
+        config = ComparisonConfig(
+            name=str(data["name"]),
+            description=str(data["description"]),
+            visitor=visitor,
+            stay_days=int(data["stay_days"]),
+            budget_min=float(data["budget_min"]),
+            budget_max=float(data["budget_max"]),
+            date=str(data["date"]),
+            preferred_tags=list(data.get("preferred_tags", [])),
+            excluded_tags=list(data.get("excluded_tags", [])),
+            strategies=strategies,
+        )
+    except ValueError as e:
+        raise SchemaValidationError(f"comparison_config 错误: {str(e)}")
+
+    return config
 
 
 class ScenicDataStore:

@@ -1,0 +1,37 @@
+{
+  "name": "淡旺季经营策略对比",
+  "description": "同一批门票/住宿/演艺/文创数据，在淡季促销与旺季控量两种策略下对比推荐套餐、毛利变化、游客节省金额与客流影响差异",
+  "visitor": {
+    "profile": "family",
+    "adults": 2,
+    "children": 1,
+    "seniors": 0,
+    "total_people": 3
+  },
+  "stay_days": 2,
+  "budget_min": 1800,
+  "budget_max": 3500,
+  "date": "2026-07-18",
+  "preferred_tags": ["亲子", "儿童", "家庭", "含早", "体验", "children"],
+  "excluded_tags": ["高端", "温泉"],
+  "strategies": [
+    {
+      "key": "offpeak_promotion",
+      "label": "淡季促销",
+      "season": "off_peak",
+      "discount_intensity": 0.12,
+      "inventory_pressure": 0.75,
+      "budget_multiplier": 0.95,
+      "description": "淡季加大优惠力度、释放库存余量，以价格换客流，提升转化与复购"
+    },
+    {
+      "key": "peak_control",
+      "label": "旺季控量",
+      "season": "peak",
+      "discount_intensity": 0.0,
+      "inventory_pressure": 1.25,
+      "budget_multiplier": 1.0,
+      "description": "旺季收紧库存配额、收缩优惠，以毛利和体验为先，控制客流规模"
+    }
+  ]
+}
